@@ -1,0 +1,26 @@
+{
+  "siteId": "memocasting",
+  "summary": "Admit scoped Polish checkout and verified LT to PL courier routes",
+  "category": "code",
+  "evidence": [
+    "The live Stripe account exposes a dedicated Polish method configuration, but storefront sessions previously inherited the Lithuanian origin and defaults. The live Siusk pigiau read API returns courier services 414 and 365 for LT to PL in EUR, and production booking previously rejected those exact offers."
+  ],
+  "paths": [
+    "commerce-core/docs/STOREFRONT_CONTRACT_0_7.md",
+    "commerce-core/src/http.mjs",
+    "commerce-core/src/runtime.mjs",
+    "commerce-core/src/sendparcel-booking.mjs",
+    "commerce-core/src/service.mjs",
+    "commerce-core/src/stripe-adapter.mjs",
+    "commerce-core/src/validation.mjs",
+    "commerce-core/test/buyer-delivery.test.mjs",
+    "commerce-core/test/commerce.test.mjs",
+    "commerce-core/test/memocasting-omniva-601.test.mjs"
+  ],
+  "issue": "https://github.com/christianza1989/nisiniai-puslapiai-monetizavimui/issues/95",
+  "rollback": "Disable only PL checkout and both PL carrier services in the store configuration. Restore the preceding commerce Worker version if needed. Preserve paid checkout and shipment snapshots.",
+  "id": "upgrade-e981b4ce-f394-40c0-8ba6-85f1bc61820c",
+  "branch": "codex/memo-pl-market-checkout-20261129",
+  "baseSha": "9652b5fdfaf0eede5c03949e26a6306b732f435f",
+  "createdAt": "2026-11-29T12:53:33.002Z"
+}

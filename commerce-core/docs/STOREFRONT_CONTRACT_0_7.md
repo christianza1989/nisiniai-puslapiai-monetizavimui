@@ -53,6 +53,10 @@ checkout attempt. Markets without an override and earlier snapshots continue
 using the store-level checkout configuration. A return page displays the
 current order state. Verified Stripe events still control payment and stock.
 
+A market checkout can select a Stripe `paymentMethodConfiguration` and locale.
+Both are frozen with the return URLs for new orders. Sessions without those
+settings continue using the Stripe account defaults.
+
 A PLN market can set `carrierExchange` using the NBP table number, effective
 date, and `plnPerEurTenThousandths`. Customer delivery quotes and payments
 remain in grosz. The rate is bound to the quote and order. Changing a rate

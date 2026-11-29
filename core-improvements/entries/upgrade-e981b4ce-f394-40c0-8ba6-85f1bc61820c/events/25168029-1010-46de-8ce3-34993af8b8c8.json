@@ -1,0 +1,24 @@
+{
+  "status": "local-verified",
+  "note": "Production carriers were queried read-only. Real vendor charge and registration were outside these test runs.",
+  "checks": [
+    {
+      "command": "npm test",
+      "result": "PASS",
+      "evidence": "318 checks including the PLN signed Stripe event, courier booking fixture and retrieval of its private test PDF."
+    },
+    {
+      "command": "npm run test:worker",
+      "result": "PASS",
+      "evidence": "Native workerd/D1 tests including signed Stripe events, stock, fixture shipment, refunds and concurrency."
+    },
+    {
+      "command": "wrangler deploy --dry-run --config commerce-production.wrangler.jsonc",
+      "result": "PASS",
+      "evidence": "Production bundling completed with pinned Wrangler and the existing D1, R2 and mail bindings."
+    }
+  ],
+  "eventId": "25168029-1010-46de-8ce3-34993af8b8c8",
+  "sequence": 2,
+  "at": "2026-11-29T12:53:56.296Z"
+}

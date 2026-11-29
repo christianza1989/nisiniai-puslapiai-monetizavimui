@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { memocastingOmnivaAdmission, runtimeOptions } from '../src/runtime.mjs';
+import {
+  memocastingDeliveryAdmission,
+  memocastingOmnivaAdmission,
+  runtimeOptions,
+} from '../src/runtime.mjs';
 import { SendparcelBookingAdapter } from '../src/sendparcel-booking.mjs';
 import { SENDPARCEL_PRODUCTION } from '../src/sendparcel-adapter.mjs';
 
@@ -15,6 +19,44 @@ const carrier = () => ({
     lockerBindings: { omniva: 'terminalid' },
     lockerVerificationFields: { omniva: 'terminalid' },
   },
+});
+test('only the verified Memocasting account admits EUR door bookings to Poland', () => {
+  const source = { ...carrier(), productionReadAdmission: true };
+  const previous = structuredClone(source);
+  const admission = memocastingDeliveryAdmission('production', 'store_memocasting', source);
+  assert.deepEqual(admission.polandDoorServices, ['414', '365']);
+  assert.deepEqual(source, previous);
+  assert.equal(
+    memocastingDeliveryAdmission('sandbox', 'store_memocasting', source),
+    source.bookingAdmission,
+  );
+  assert.equal(
+    memocastingDeliveryAdmission('production', 'other_store', source),
+    source.bookingAdmission,
+  );
+  const adapter = new SendparcelBookingAdapter({
+    environment: 'production',
+    baseUrl: SENDPARCEL_PRODUCTION,
+    productionReadAdmission: true,
+    accountRef: source.accountRef,
+    apiPassword: 'fixture_key',
+    rateLimiter: { run: (_key, fn) => fn() },
+    bookingAdmission: admission,
+  });
+  const route = { sender: { country: 'LT' }, recipient: { country: 'PL' }, currency: 'EUR' };
+  for (const serviceId of ['414', '365']) {
+    assert.equal(adapter.serviceAdmitted({ ...route, serviceId }), true);
+    assert.equal(adapter.serviceAdmitted({ ...route, serviceId, currency: 'PLN' }), false);
+    assert.equal(
+      adapter.serviceAdmitted({ ...route, serviceId, recipient: { country: 'LT' } }),
+      false,
+    );
+    assert.equal(
+      adapter.serviceAdmitted({ ...route, serviceId, recipient: { country: 'PL', locker: {} } }),
+      false,
+    );
+  }
+  assert.equal(adapter.serviceAdmitted({ ...route, serviceId: '470' }), false);
 });
 test('verified service migration applies only to exact authorized production identity and retains all secret inputs untouched', () => {
   const original = carrier(),

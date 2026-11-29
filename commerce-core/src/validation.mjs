@@ -280,6 +280,13 @@ export function validateStore(store) {
         ),
         'invalid_market_checkout',
       );
+      requireValue(
+        (checkout.paymentMethodConfiguration === undefined ||
+          (typeof checkout.paymentMethodConfiguration === 'string' &&
+            /^pmc_[A-Za-z0-9]{1,96}$/.test(checkout.paymentMethodConfiguration))) &&
+          (checkout.locale === undefined || ['lt', 'pl', 'lv', 'et'].includes(checkout.locale)),
+        'invalid_market_checkout',
+      );
     }
     for (const d of market.delivery) {
       requireValue(

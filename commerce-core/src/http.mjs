@@ -112,7 +112,7 @@ export function createHandler({
         'content-security-policy': "sandbox; default-src 'none'",
       },
     });
-  const context = async (store) => {
+  const context = async (store, origin) => {
     const payment = paymentAdapters[store.id],
       carrier = shippingAdapters[store.id];
     let verification;
@@ -165,6 +165,11 @@ export function createHandler({
           )
           .map((m) => m.country)
       : [];
+    const usesOtherMarketCheckout =
+      origin !== store.paymentRecovery?.origin &&
+      store.markets.some(
+        (market) => market.checkout && new URL(market.checkout.successUrl).origin === origin,
+      );
     return {
       schemaVersion: 1,
       storeId: store.id,
@@ -198,7 +203,7 @@ export function createHandler({
       ...((await reviews.settings(store.id, environment)).enabled
         ? { reviewRequests: { consentVersion: 'review-request-v1' } }
         : {}),
-      ...(store.paymentRecovery?.enabled === true
+      ...(store.paymentRecovery?.enabled === true && !usesOtherMarketCheckout
         ? {
             paymentRecovery: {
               noticeVersion: store.paymentRecovery.noticeVersion,
@@ -250,7 +255,7 @@ export function createHandler({
           );
       }
       if (request.method === 'GET' && path === '/api/storefront-context')
-        return json(await context(store));
+        return json(await context(store, url.origin));
       const read = async ({ allowEmpty = false } = {}) => {
         try {
           const raw = await boundedBody(request);

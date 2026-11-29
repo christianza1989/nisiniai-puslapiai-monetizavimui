@@ -48,6 +48,27 @@ export function memocastingOmnivaAdmission(environment, storeId, carrier) {
     memocastingRestricted601: true,
   };
 }
+export function memocastingDeliveryAdmission(environment, storeId, carrier) {
+  const admission = memocastingOmnivaAdmission(environment, storeId, carrier);
+  if (
+    environment !== 'production' ||
+    storeId !== 'store_memocasting' ||
+    carrier?.accountRef !== 'sendparcel_memocasting_production' ||
+    carrier.productionReadAdmission !== true ||
+    admission?.approved !== true ||
+    admission.pricingProtocol !== 'v1_fresh_quote_no_insurance' ||
+    !Array.isArray(admission.serviceIds)
+  )
+    return admission;
+  const polandDoorServices = ['414', '365'].filter((id) => !admission.serviceIds.includes(id));
+  return polandDoorServices.length
+    ? {
+        ...admission,
+        serviceIds: [...admission.serviceIds, ...polandDoorServices],
+        polandDoorServices,
+      }
+    : admission;
+}
 export function runtimeOptions(env) {
   const environment = env.COMMERCE_ENV;
   requireValue(
@@ -132,7 +153,11 @@ export function runtimeOptions(env) {
       if (connection.sendparcel.bookingAdmission?.approved === true)
         shippingAdapters[storeId] = new SendparcelBookingAdapter({
           ...carrierOptions,
-          bookingAdmission: memocastingOmnivaAdmission(environment, storeId, connection.sendparcel),
+          bookingAdmission: memocastingDeliveryAdmission(
+            environment,
+            storeId,
+            connection.sendparcel,
+          ),
         });
     }
   }

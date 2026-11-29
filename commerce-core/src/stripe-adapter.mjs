@@ -421,6 +421,10 @@ export class StripeCheckoutAdapter {
           expires_at: Math.floor(order.expires_at / 1000),
           integration_identifier: 'pinet-commerce-' + suffix,
           ...(order.snapshot.customer ? { customer_email: order.snapshot.customer.email } : {}),
+          ...(checkout.paymentMethodConfiguration
+            ? { payment_method_configuration: checkout.paymentMethodConfiguration }
+            : {}),
+          ...(checkout.locale ? { locale: checkout.locale } : {}),
           // Dynamic payment methods: configured in Dashboard. automatic_tax requires separate validated admission.
         },
         { idempotencyKey: 'checkout-' + order.store_id + '-' + order.id },

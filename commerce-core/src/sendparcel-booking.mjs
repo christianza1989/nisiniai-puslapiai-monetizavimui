@@ -66,6 +66,14 @@ export class SendparcelBookingAdapter extends SendparcelAdapter {
   }
   serviceAdmitted(payload) {
     if (!this.admission.serviceIds.includes(payload.serviceId)) return false;
+    if (this.admission.polandDoorServices?.includes(payload.serviceId))
+      return (
+        payload.sender?.country === 'LT' &&
+        payload.recipient?.country === 'PL' &&
+        payload.currency === 'EUR' &&
+        !payload.sender.locker &&
+        !payload.recipient.locker
+      );
     if (this.admission.memocastingRestricted601 === true && payload.serviceId === '601')
       return (
         payload.sender?.country === 'LT' &&

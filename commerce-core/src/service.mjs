@@ -292,6 +292,10 @@ export class CommerceService {
               successUrl: market.checkout.successUrl,
               cancelUrl: market.checkout.cancelUrl,
               ...(market.checkout.returnUrl ? { returnUrl: market.checkout.returnUrl } : {}),
+              ...(market.checkout.paymentMethodConfiguration
+                ? { paymentMethodConfiguration: market.checkout.paymentMethodConfiguration }
+                : {}),
+              ...(market.checkout.locale ? { locale: market.checkout.locale } : {}),
             },
           }
         : {}),
@@ -400,13 +404,19 @@ export class CommerceService {
       requireValue(input.reviewRequestConsent === REVIEW_CONSENT, 'invalid_review_consent');
       snapshot.reviewRequestConsent = { version: REVIEW_CONSENT, acceptedAt: this.now() };
     }
-    if (config.paymentRecovery?.enabled === true) {
+    const recoveryPolicy =
+      config.paymentRecovery?.enabled === true &&
+      (!snapshot.checkout ||
+        new URL(snapshot.checkout.successUrl).origin === config.paymentRecovery.origin)
+        ? config.paymentRecovery
+        : null;
+    if (recoveryPolicy) {
       requireValue(
-        input.paymentRecoveryNotice === config.paymentRecovery.noticeVersion,
+        input.paymentRecoveryNotice === recoveryPolicy.noticeVersion,
         'payment_recovery_notice_required',
       );
       snapshot.paymentRecoveryNotice = {
-        version: config.paymentRecovery.noticeVersion,
+        version: recoveryPolicy.noticeVersion,
         shownAt: this.now(),
       };
     }
@@ -436,9 +446,7 @@ export class CommerceService {
         snapshot.amount,
         JSON.stringify(snapshot),
         accessHash,
-        at +
-          (config.paymentRecovery?.enabled === true ? config.paymentRecovery.reservationHours : 1) *
-            3600000,
+        at + (recoveryPolicy?.reservationHours ?? 1) * 3600000,
         at,
         at,
       ),

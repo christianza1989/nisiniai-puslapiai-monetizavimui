@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { PDFDocument } from 'pdf-lib';
+import Stripe from 'stripe';
 import { NodeDatabase } from '../src/node-db.mjs';
 import { CommerceService } from '../src/service.mjs';
 import { BuyerDeliveryQuotes } from '../src/buyer-delivery.mjs';
@@ -7,6 +9,7 @@ import { CatalogOperations } from '../src/catalog.mjs';
 import { ShippingOperations } from '../src/shipping.mjs';
 import { ShipmentCommands } from '../src/shipment-commands.mjs';
 import { ShippingAutomation } from '../src/shipping-automation.mjs';
+import { StripeCheckoutAdapter } from '../src/stripe-adapter.mjs';
 import { fixtureStore, fixtureProducts, cart, key, fakeCheckout, payment } from './fixtures.mjs';
 test('buyer shipping price is provider-bound, address/cart/profile scoped and persists into one replayable order after quote expiry', async () => {
   let now = Date.now(),
@@ -187,11 +190,32 @@ test('PLN shipping keeps EUR settlement, carrier value and packed-order booking 
   assert.equal(order.amount, 19848);
   assert.deepEqual(order.snapshot.carrierExchange, exchange);
   await service.checkout(config.id, 'sandbox', order.id, fakeCheckout);
-  await service.acceptPayment(
-    config.id,
-    'sandbox',
-    payment(await service.getOrder(config.id, 'sandbox', order.id)),
-  );
+  const pending = await service.getOrder(config.id, 'sandbox', order.id);
+  const secret = 'fixture-pl-webhook-secret';
+  const stripe = new StripeCheckoutAdapter({
+    environment: 'sandbox',
+    accountRef: config.id + '_sandbox',
+    webhookSecret: secret,
+    client: { webhooks: Stripe.webhooks },
+  });
+  const payload = JSON.stringify({
+    id: 'evt_pl_fixture',
+    livemode: false,
+    type: 'checkout.session.completed',
+    data: {
+      object: {
+        id: pending.checkout_id,
+        currency: 'pln',
+        amount_total: 19848,
+        payment_status: 'paid',
+        payment_intent: 'pi_pl_fixture',
+        metadata: { environment: 'sandbox', store_id: config.id, order_id: order.id },
+      },
+    },
+  });
+  const signature = Stripe.webhooks.generateTestHeaderString({ payload, secret });
+  const paid = await stripe.verifyEvent(payload, signature);
+  await service.acceptPayment(config.id, 'sandbox', paid);
 
   const newConfig = structuredClone(config);
   newConfig.markets.find((m) => m.country === 'PL').carrierExchange.plnPerEurTenThousandths = 47000;
@@ -222,7 +246,12 @@ test('PLN shipping keeps EUR settlement, carrier value and packed-order booking 
   assert.equal(quotes.at(-1).value, 3200);
   const plan = operatorQuote.record.payload;
   assert.equal(plan.offers[0].currency, 'EUR');
-  const { command } = await new ShipmentCommands(service).prepare(
+  const blobs = new Map();
+  const shipments = new ShipmentCommands(service, {
+    put: async (key, bytes) => blobs.set(key, bytes),
+    get: async (key) => blobs.get(key),
+  });
+  const { command } = await shipments.prepare(
     config.id,
     'sandbox',
     order.id,
@@ -239,6 +268,39 @@ test('PLN shipping keeps EUR settlement, carrier value and packed-order booking 
   assert.equal(command.payload.value, 3200);
   assert.equal(command.payload.quoteAmount, 1243);
   assert.equal((await service.getOrder(config.id, 'sandbox', order.id)).currency, 'PLN');
+  const label = await PDFDocument.create();
+  label.addPage([283.46, 425.2]).drawText('TEST ONLY - PL courier label');
+  const labelBytes = await label.save();
+  let booking;
+  const adapter = {
+    ...read,
+    supportsBooking: true,
+    supportsIdempotentCreate: false,
+    costCeilingGuaranteed: true,
+    validateCost: async (input) => input.currency === 'EUR' && input.maxCost === 1243,
+    createBooking: async (input) => {
+      assert.equal(input.recipient.country, 'PL');
+      assert.equal(input.serviceId, '414');
+      booking = { id: 'test_pl_shipment', tracking: 'TESTPL', recipient: input.recipient };
+      return booking;
+    },
+    verifyBooking: async (input, fact) => fact.recipient.country === input.recipient.country,
+    bookingInformation: async () => booking,
+    documents: async () => [{ bytes: labelBytes, kind: 'label', providerFilename: 'test.pdf' }],
+    tracking: async () => [],
+  };
+  const registration = await shipments.execute(
+    config.id,
+    'sandbox',
+    command.id,
+    adapter,
+    'operator',
+  );
+  assert.equal(registration.command.state, 'registered');
+  const documents = await shipments.refresh(config.id, 'sandbox', command.id, adapter, 'operator');
+  assert.equal(documents.labelsAvailable, true);
+  assert.equal(documents.documents[0].kind, 'label');
+  assert.equal((await PDFDocument.load([...blobs.values()][0])).getPageCount(), 1);
 
   const repriced = await buyer.create(config.id, 'sandbox', { ...input, id: 'pl_repriced' }, read);
   assert.equal(repriced.amount, 5842);

@@ -395,11 +395,21 @@ test('Polish checkout uses PLN and keeps its return URL across a market update',
   const service = new CommerceService(db);
   const store = fixtureStore();
   store.hosts.push('poland.example');
+  store.paymentRecovery = {
+    enabled: true,
+    origin: 'https://store-a.example',
+    noticeVersion: 'test_notice_v1',
+    enabledAt: 100,
+    reminderAfterHours: 12,
+    reservationHours: 24,
+  };
   const market = store.markets.find(({ country }) => country === 'PL');
   market.checkout = {
     successUrl: 'https://poland.example/potwierdzenie-zamowienia',
     cancelUrl: 'https://poland.example/koszyk',
     returnUrl: 'https://poland.example/koszyk',
+    paymentMethodConfiguration: 'pmc_polandfixture',
+    locale: 'pl',
   };
   await service.provisionStore(store, fixtureProducts());
   for (const cancelUrl of ['https://store-a.example/cart', 'https://elsewhere.example/cart']) {
@@ -413,10 +423,19 @@ test('Polish checkout uses PLN and keeps its return URL across a market update',
   const input = { ...cart(), country: 'PL', currency: 'PLN' };
   const order = (await service.createOrder(store.id, 'sandbox', input, key(1))).order;
   const embedded = (await service.createOrder(store.id, 'sandbox', input, key(2))).order;
-  const lithuanian = (await service.createOrder(store.id, 'sandbox', cart(), key(3))).order;
+  const lithuanian = (
+    await service.createOrder(
+      store.id,
+      'sandbox',
+      { ...cart(), paymentRecoveryNotice: 'test_notice_v1' },
+      key(3),
+    )
+  ).order;
   assert.equal(order.amount, 14900);
   assert.equal(order.snapshot.country, 'PL');
   assert.deepEqual(order.snapshot.checkout, market.checkout);
+  assert.equal(order.snapshot.paymentRecoveryNotice, undefined);
+  assert.equal(lithuanian.snapshot.paymentRecoveryNotice.version, 'test_notice_v1');
   assert.equal(lithuanian.snapshot.checkout, undefined);
   const calls = [];
   const adapter = new StripeCheckoutAdapter({
@@ -454,10 +473,14 @@ test('Polish checkout uses PLN and keeps its return URL across a market update',
   const newerStore = structuredClone(store);
   newerStore.markets.find(({ country }) => country === 'PL').checkout.returnUrl =
     'https://poland.example/alternate-cart';
+  newerStore.markets.find(({ country }) => country === 'PL').checkout.paymentMethodConfiguration =
+    'pmc_otherfixture';
   await adapter.createSession(embedded, store, { uiMode: 'embedded' });
   await adapter.createSession(embedded, newerStore, { uiMode: 'embedded' });
   assert.deepEqual(calls[0], calls[1]);
   assert.equal(calls[0].data.return_url, 'https://poland.example/koszyk');
+  assert.equal(calls[0].data.payment_method_configuration, 'pmc_polandfixture');
+  assert.equal(calls[0].data.locale, 'pl');
   assert.ok(calls[0].data.line_items.every((item) => item.price_data.currency === 'pln'));
   assert.equal('payment_method_types' in calls[0].data, false);
   await service.checkout(store.id, 'sandbox', order.id, adapter);
@@ -466,6 +489,7 @@ test('Polish checkout uses PLN and keeps its return URL across a market update',
   await adapter.createSession(lithuanian, store);
   assert.equal(calls[3].data.success_url, store.checkout.successUrl);
   assert.equal(calls[3].data.line_items[0].price_data.currency, 'eur');
+  assert.equal('payment_method_configuration' in calls[3].data, false);
 
   const pending = await service.getOrder(store.id, 'sandbox', order.id);
   await service.acceptPayment(store.id, 'sandbox', payment(pending, store.id));

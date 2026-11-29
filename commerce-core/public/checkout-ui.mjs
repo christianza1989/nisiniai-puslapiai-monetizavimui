@@ -4,6 +4,18 @@ import {
   selectionKey,
   resolveCatalogSelection,
 } from './commerce-client.mjs';
+
+// Preserve the server's E.164 contract while accepting familiar Lithuanian
+// domestic prefixes and ordinary visual separators in the buyer's form.
+export function normalizeCheckoutPhone(value, country) {
+  if (typeof value !== 'string' || !/^[+0-9\s().-]*$/.test(value)) return null;
+  let compact = value.replace(/[\s().-]/g, '');
+  if (country === 'LT') {
+    if (/^00370[1-9][0-9]{7}$/.test(compact)) compact = '+' + compact.slice(2);
+    else if (/^[08][1-9][0-9]{7}$/.test(compact)) compact = '+370' + compact.slice(1);
+  }
+  return /^\+[1-9][0-9]{6,14}$/.test(compact) ? compact : null;
+}
 const translations = {
   lt: [
     'Užsakymas',
@@ -358,6 +370,13 @@ const onePageMessages = {
     shipping: 'Pristatymas',
     total: 'Iš viso',
     calculated: 'Pagal pristatymo duomenis',
+    destinationNeeded: 'Įveskite miestą ir pašto kodą',
+    lockerNeeded: 'Pasirinkite paštomatą',
+    calculatingDelivery: 'Skaičiuojame pristatymo kainą…',
+    updatedPrice:
+      'Pristatymo pasiūlymas atnaujintas. Patikrinkite naują sumą ir tęskite apmokėjimą.',
+    offerUnavailable:
+      'Šiam pristatymo būdui kainos gauti nepavyko. Pasirinkite kitą būdą arba bandykite vėliau.',
     continue: 'Tęsti į apmokėjimą',
     checking: 'Tikriname galutinę sumą…',
     remove: 'Pašalinti',
@@ -391,6 +410,13 @@ const onePageMessages = {
     shipping: 'Dostawa',
     total: 'Razem',
     calculated: 'Według danych dostawy',
+    destinationNeeded: 'Wpisz miejscowość i kod pocztowy',
+    lockerNeeded: 'Wybierz automat paczkowy',
+    calculatingDelivery: 'Obliczamy koszt dostawy…',
+    updatedPrice:
+      'Oferta dostawy została zaktualizowana. Sprawdź nową kwotę i przejdź do płatności.',
+    offerUnavailable:
+      'Nie udało się uzyskać ceny tej dostawy. Wybierz inny sposób lub spróbuj później.',
     continue: 'Przejdź do płatności',
     checking: 'Sprawdzamy ostateczną kwotę…',
     remove: 'Usuń',
@@ -423,6 +449,13 @@ const onePageMessages = {
     shipping: 'Piegāde',
     total: 'Kopā',
     calculated: 'Pēc piegādes datiem',
+    destinationNeeded: 'Ievadiet pilsētu un pasta indeksu',
+    lockerNeeded: 'Izvēlieties pakomātu',
+    calculatingDelivery: 'Aprēķinām piegādes maksu…',
+    updatedPrice:
+      'Piegādes piedāvājums ir atjaunināts. Pārbaudiet jauno summu un turpiniet apmaksu.',
+    offerUnavailable:
+      'Neizdevās iegūt šī piegādes veida cenu. Izvēlieties citu veidu vai mēģiniet vēlāk.',
     continue: 'Turpināt apmaksu',
     checking: 'Pārbaudām galīgo summu…',
     remove: 'Noņemt',
@@ -456,6 +489,12 @@ const onePageMessages = {
     shipping: 'Tarne',
     total: 'Kokku',
     calculated: 'Tarneandmete järgi',
+    destinationNeeded: 'Sisestage linn ja postiindeks',
+    lockerNeeded: 'Valige pakiautomaat',
+    calculatingDelivery: 'Arvutame tarnehinda…',
+    updatedPrice: 'Tarnepakkumist uuendati. Kontrollige uut summat ja jätkake maksmisega.',
+    offerUnavailable:
+      'Selle tarneviisi hinda ei õnnestunud saada. Valige teine viis või proovige hiljem.',
     continue: 'Jätka maksmisega',
     checking: 'Kontrollime lõplikku summat…',
     remove: 'Eemalda',
@@ -570,14 +609,28 @@ function onePageForm({
     autocomplete: 'email',
     inputmode: 'email',
   });
-  field(contact, 'phone', t[7], {
+  field(contact, 'phone', language === 'lt' ? 'Telefono numeris' : t[7], {
     required: true,
     type: 'tel',
-    pattern: '\\+[1-9][0-9]{6,14}',
-    maxlength: 16,
+    maxlength: 32,
     autocomplete: 'tel',
-    placeholder: '+37060000000',
+    placeholder: language === 'lt' ? 'Pvz., 860000000 arba +37060000000' : '+37060000000',
   });
+  const phoneError =
+    {
+      lt: 'Įveskite telefono numerį, pvz., 860000000 arba +37060000000.',
+      pl: 'Wpisz numer telefonu z kodem kraju, np. +48600123456.',
+      lv: 'Ievadiet tālruņa numuru ar valsts kodu, piemēram, +37120000000.',
+      et: 'Sisestage telefoninumber koos riigikoodiga, näiteks +37251234567.',
+    }[language] || 'Enter a phone number with its country code.';
+  const validatePhone = () => {
+    const value = fields.phone.value.trim();
+    fields.phone.setCustomValidity?.(
+      value && !normalizeCheckoutPhone(value, selectedCountry) ? phoneError : '',
+    );
+  };
+  fields.phone.addEventListener('input', validatePhone);
+  fields.phone.addEventListener('change', validatePhone);
   const address = group(u.address);
   const countrySelect = field(
     address,
@@ -914,7 +967,7 @@ function onePageForm({
   const customer = () => ({
     name: fields.name.value.trim(),
     email: fields.email.value.trim(),
-    phone: fields.phone.value.trim(),
+    phone: normalizeCheckoutPhone(fields.phone.value, selectedCountry) || fields.phone.value.trim(),
     address: {
       country: selectedCountry,
       line1: fields.line1.value.trim(),
@@ -942,10 +995,36 @@ function onePageForm({
     validQuantities() &&
     lines().length > 0 &&
     market()?.delivery.some((d) => d.id === delivery.value) &&
+    Boolean(normalizeCheckoutPhone(fields.phone.value, selectedCountry)) &&
     ['name', 'email', 'phone', 'line1', 'city', 'postalCode'].every(
       (key) => fields[key].checkValidity?.() !== false,
     ) &&
     (!locker.required || Boolean(locker.value));
+  // Delivery quotations are based on the cart and destination, not the
+  // recipient's name or contact details. Still require all customer details
+  // in ready() before creating an order.
+  const deliveryReady = () =>
+    validQuantities() &&
+    lines().length > 0 &&
+    market()?.delivery.some((d) => d.id === delivery.value) &&
+    (locker.required
+      ? Boolean(locker.value)
+      : ['city', 'postalCode'].every(
+          (key) => fields[key].value.trim() && fields[key].checkValidity?.() !== false,
+        ));
+  const flatDelivery = () => {
+    const method = market()?.delivery.find((d) => d.id === delivery.value);
+    return method?.pricing === 'carrier' &&
+      Number.isSafeInteger(method.customerFlatAmount) &&
+      method.customerFlatAmount >= 0
+      ? method.customerFlatAmount
+      : undefined;
+  };
+  const displayedDelivery = () => {
+    if (quoted) return quoted.delivery.amount;
+    if (currentCouponPreview()?.discount?.freeShipping === true) return 0;
+    return flatDelivery();
+  };
   const paint = () => {
     const preview = currentCouponPreview(),
       priceSource = quoted || preview,
@@ -993,17 +1072,29 @@ function onePageForm({
       busy || lockedForOrder || couponPending || !couponInput.value.trim() || isEmpty;
     couponRemove.disabled = busy || lockedForOrder || couponPending;
     couponRemove.hidden = lockedForOrder || (!activeDiscountCode && !couponInput.value);
-    const freeShipping = priceSource?.discount?.freeShipping === true;
+    const freeShipping = priceSource?.discount?.freeShipping === true,
+      visibleDelivery = displayedDelivery();
     ship.value.textContent = quoted
       ? money(quoted.delivery.amount, quoted.currency)
       : freeShipping
         ? money(0, market().currency)
-        : u.calculated;
+        : visibleDelivery !== undefined
+          ? money(visibleDelivery, market().currency)
+          : pendingQuote?.version === version
+            ? u.calculatingDelivery
+            : !deliveryReady()
+              ? locker.required
+                ? u.lockerNeeded
+                : u.destinationNeeded
+              : u.calculated;
     total.value.textContent = quoted
       ? money(quoted.amount, quoted.currency)
       : valid
-        ? money(cents - discountAmount, market().currency) +
-          (freeShipping ? '' : ' + ' + u.shipping.toLocaleLowerCase(language))
+        ? visibleDelivery !== undefined
+          ? money(cents - discountAmount + visibleDelivery, market().currency)
+          : money(cents - discountAmount, market().currency) +
+            ' + ' +
+            u.shipping.toLocaleLowerCase(language)
         : u.unknown;
     submit.disabled =
       busy ||
@@ -1033,10 +1124,18 @@ function onePageForm({
       method = market()?.delivery.find((d) => d.id === delivery.value);
     const pending = { version: expected };
     pendingQuote = pending;
+    paint();
     pending.promise = (async () => {
       const deliveryQuote =
         method?.pricing === 'carrier' ? await client.deliveryQuote(input) : null;
       if (signal?.aborted || version !== expected) throw new Error('quote_price_changed');
+      if (
+        deliveryQuote &&
+        (!deliveryQuote.id ||
+          !Number.isSafeInteger(deliveryQuote.expiresAt) ||
+          deliveryQuote.expiresAt <= Date.now())
+      )
+        throw new Error('delivery_quote_conflict');
       const result = await client.quote({
         ...input,
         ...(deliveryQuote ? { deliveryQuoteId: deliveryQuote.id } : {}),
@@ -1069,7 +1168,12 @@ function onePageForm({
           result.amount
       )
         throw new Error('invalid_quote');
-      quoted = { ...result, ...(deliveryQuote ? { deliveryQuoteId: deliveryQuote.id } : {}) };
+      quoted = {
+        ...result,
+        ...(deliveryQuote
+          ? { deliveryQuoteId: deliveryQuote.id, deliveryQuoteExpiresAt: deliveryQuote.expiresAt }
+          : {}),
+      };
       paint();
       return quoted;
     })()
@@ -1079,7 +1183,10 @@ function onePageForm({
       })
       .finally(() => {
         // A stale address response must not clear a newer address's pending quote.
-        if (pendingQuote === pending) pendingQuote = undefined;
+        if (pendingQuote === pending) {
+          pendingQuote = undefined;
+          if (!signal?.aborted && version === expected && !quoted) paint();
+        }
       });
     return pending.promise;
   };
@@ -1090,6 +1197,7 @@ function onePageForm({
       'carrier_transport_failed',
       'carrier_request_failed',
       'carrier_rate_limited',
+      'carrier_offer_unavailable',
     ].includes(error.message);
   const changed = () => {
     const count = lines().reduce((sum, l) => sum + l.quantity, 0);
@@ -1120,22 +1228,29 @@ function onePageForm({
         emitCart(next);
       }
     }
-    if (ready()) {
+    if (deliveryReady()) {
       const expected = version;
       timer = setTimeout(() => {
         status.textContent = u.checking;
         status.setAttribute('role', 'status');
+        const previousDisplay = displayedDelivery();
         getQuote()
-          .then(() => {
-            if (version === expected && !busy) status.textContent = '';
+          .then((result) => {
+            if (version === expected && !busy)
+              status.textContent =
+                previousDisplay !== undefined && previousDisplay !== result.delivery.amount
+                  ? u.updatedPrice
+                  : '';
           })
           .catch((error) => {
             if (!signal?.aborted && version === expected && !busy) {
               status.textContent = error.message.startsWith('discount_')
                 ? couponFailure(error)
-                : deliveryFailed(error)
-                  ? u.deliveryUnavailable
-                  : u.quoteError;
+                : error.message === 'carrier_offer_unavailable'
+                  ? u.offerUnavailable
+                  : deliveryFailed(error)
+                    ? u.deliveryUnavailable
+                    : u.quoteError;
               status.setAttribute('role', 'alert');
             }
           });
@@ -1436,6 +1551,7 @@ function onePageForm({
   };
   const refresh = () => {
     selectedCountry = countrySelect.value;
+    validatePhone();
     delivery.replaceChildren();
     for (const method of market()?.delivery || [])
       delivery.append(
@@ -1550,23 +1666,31 @@ function onePageForm({
     paymentPane.append(controls);
   };
   form.addEventListener('input', (event) => {
-    if (event.target !== terms && event.target !== couponInput && event.target !== lockerSearch)
+    // Contact data does not affect the carrier rate or quote hash; avoid
+    // repeatedly requesting the same rate as a buyer types their details.
+    if (
+      event.target !== terms &&
+      event.target !== couponInput &&
+      event.target !== lockerSearch &&
+      ![fields.name, fields.email, fields.phone].includes(event.target)
+    )
       changed();
   });
   countrySelect.addEventListener('change', refresh);
   delivery.addEventListener('change', refreshLocker);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    validatePhone();
     if (
       busy ||
       couponPending ||
       lockedForOrder ||
       !canOrder ||
+      !form.reportValidity() ||
       !ready() ||
       terms.disabled ||
       !termsLink.getAttribute('href') ||
-      !terms.checked ||
-      !form.reportValidity()
+      !terms.checked
     )
       return;
     const input = proposal(),
@@ -1580,8 +1704,36 @@ function onePageForm({
     status.textContent = u.checking;
     status.setAttribute('role', 'status');
     try {
+      const previous = quoted,
+        shownDelivery = displayedDelivery();
+      const expired =
+        previous?.deliveryQuoteId &&
+        (!Number.isSafeInteger(previous.deliveryQuoteExpiresAt) ||
+          previous.deliveryQuoteExpiresAt <= Date.now() + 15000);
+      if (expired) quoted = undefined;
       const quote = quoted || (await getQuote());
       if (signal?.aborted) return;
+      // Never silently create an order for a changed total after refreshing a
+      // rate the buyer previously saw. A second click confirms the new price.
+      if (
+        (shownDelivery !== undefined && shownDelivery !== quote.delivery.amount) ||
+        (expired &&
+          (previous.amount !== quote.amount ||
+            previous.currency !== quote.currency ||
+            previous.delivery.amount !== quote.delivery.amount ||
+            JSON.stringify(previous.lines) !== JSON.stringify(quote.lines) ||
+            JSON.stringify(previous.discount ?? null) !== JSON.stringify(quote.discount ?? null)))
+      ) {
+        status.textContent = u.updatedPrice;
+        status.setAttribute('role', 'status');
+        return;
+      }
+      if (
+        quote.deliveryQuoteId &&
+        Number.isSafeInteger(quote.deliveryQuoteExpiresAt) &&
+        quote.deliveryQuoteExpiresAt <= Date.now()
+      )
+        throw new Error('delivery_quote_conflict');
       const order = await client.create({
         ...input,
         quoteHash: quote.quoteHash,
@@ -1598,17 +1750,20 @@ function onePageForm({
     } catch (error) {
       if (!signal?.aborted) {
         rejectCoupon(error);
-        status.textContent = deliveryFailed(error)
-          ? u.deliveryUnavailable
-          : error.message === 'network'
-            ? t[30]
-            : error.message.startsWith('discount_')
-              ? couponFailure(error)
-              : ['stock_unavailable', 'product_unavailable'].includes(error.message)
-                ? u.unavailable
-                : ['quote_price_changed', 'delivery_quote_conflict'].includes(error.message)
-                  ? u.quoteError
-                  : t[29];
+        status.textContent =
+          error.message === 'carrier_offer_unavailable'
+            ? u.offerUnavailable
+            : deliveryFailed(error)
+              ? u.deliveryUnavailable
+              : error.message === 'network'
+                ? t[30]
+                : error.message.startsWith('discount_')
+                  ? couponFailure(error)
+                  : ['stock_unavailable', 'product_unavailable'].includes(error.message)
+                    ? u.unavailable
+                    : ['quote_price_changed', 'delivery_quote_conflict'].includes(error.message)
+                      ? u.quoteError
+                      : t[29];
         status.setAttribute('role', 'alert');
         status.focus?.({ preventScroll: true });
       }

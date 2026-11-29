@@ -252,6 +252,8 @@ export class CommerceService {
             q.dispatchHash === (await digest(canonical(configuredDispatch(store, delivery)))) &&
             q.public.currency === market.currency &&
             canonical(q.carrierExchange ?? null) === canonical(market.carrierExchange ?? null) &&
+            (delivery.customerFlatAmount === undefined ||
+              q.public.amount === delivery.customerFlatAmount) &&
             q.itemsHash === (await digest(canonical(priced))),
           'delivery_quote_conflict',
           409,

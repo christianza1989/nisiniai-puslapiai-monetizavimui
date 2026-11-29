@@ -1,7 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mountCheckout, normalizeCheckoutCart } from '../public/checkout-ui.mjs';
+import {
+  mountCheckout,
+  normalizeCheckoutCart,
+  normalizeCheckoutPhone,
+} from '../public/checkout-ui.mjs';
 import { selectionKey, CommerceClient } from '../public/commerce-client.mjs';
+
+test('checkout normalizes familiar Lithuanian phone formats without inventing country codes', () => {
+  for (const input of [
+    '861234567',
+    '061234567',
+    '8 612 34567',
+    '+370 (612) 34567',
+    '00370 612 34567',
+  ])
+    assert.equal(normalizeCheckoutPhone(input, 'LT'), '+37061234567');
+  assert.equal(normalizeCheckoutPhone('+44 20 7946 0958', 'LT'), '+442079460958');
+  assert.equal(normalizeCheckoutPhone('861234567', 'PL'), null);
+  for (const input of ['', '86abc34567', '86123456', '+037061234567', '++37061234567'])
+    assert.equal(normalizeCheckoutPhone(input, 'LT'), null);
+});
 
 test('definite rejected coupon clears only an uncommitted attempt; ambiguous failure keeps the same key', async () => {
   for (const status of [409, 500, undefined]) {
@@ -110,8 +129,11 @@ class Element {
   getAttribute(key) {
     return this.attrs[key] ?? null;
   }
+  setCustomValidity(value) {
+    this.validationMessage = value;
+  }
   checkValidity() {
-    return !this.attrs.required || Boolean(this.value);
+    return !this.validationMessage && (!this.attrs.required || Boolean(this.value));
   }
   append(...nodes) {
     for (const node of nodes) {
@@ -594,6 +616,30 @@ function fillOnePage(root) {
   field(root, 'terms').checked = true;
 }
 
+test('Lithuanian domestic phone is validated and passed to order in E.164 form', () =>
+  withDom(async () => {
+    const root = new Element('div'),
+      client = onePageClient();
+    await mountCheckout(root, {
+      client,
+      layout: 'one-page',
+      initialLines: [{ sku: 'couple', quantity: 1 }],
+    });
+    fillOnePage(root);
+    const phone = field(root, 'phone'),
+      form = nodes(root).find((n) => n.tag === 'form');
+    phone.value = '8612';
+    await phone.fire('input');
+    assert.match(phone.validationMessage, /Įveskite telefono numerį/);
+    await form.fire('submit');
+    assert.equal(client.created, undefined);
+    phone.value = '8 612 34567';
+    await phone.fire('input');
+    assert.equal(phone.validationMessage, '');
+    await form.fire('submit');
+    assert.equal(client.created.customer.phone, '+37061234567');
+  }));
+
 const couponFixture = (input) => {
   const lines = input.lines.map((l) => ({
       ...l,
@@ -776,8 +822,40 @@ test('free delivery coupon immediately displays zero shipping and removing it re
       /Nemokamas pristatymas/,
     );
     await button(root, 'Pašalinti kodą').fire('click');
-    assert.equal(totals.children[2].children[1].textContent, 'Pagal pristatymo duomenis');
+    assert.equal(totals.children[2].children[1].textContent, 'Įveskite miestą ir pašto kodą');
     assert.match(totals.children[3].children[1].textContent, /pristatymas/);
+  }));
+test('flat buyer rate disappears for verified free-shipping coupon and returns when removed', () =>
+  withDom(async () => {
+    const root = new Element('div'),
+      client = carrierClient(),
+      initialize = client.initialize;
+    client.initialize = async () => {
+      const data = await initialize();
+      data.markets[0].delivery[0].customerFlatAmount = 375;
+      return data;
+    };
+    client.discountPreview = async (input) => {
+      const result = couponFixture(input);
+      result.discount.freeShipping = true;
+      return result;
+    };
+    await mountCheckout(root, {
+      client,
+      layout: 'one-page',
+      initialLines: [{ sku: 'couple', quantity: 1 }],
+    });
+    const totals = nodes(root).find((n) => n.attrs.class === 'checkout-totals');
+    assert.equal(totals.children[2].children[1].textContent, '3,75 €');
+    const code = field(root, 'discountCode');
+    code.value = 'SAVE10';
+    await code.fire('input');
+    await button(root, 'Pritaikyti').fire('click');
+    assert.equal(totals.children[2].children[1].textContent, '0,00 €');
+    assert.equal(totals.children[3].children[1].textContent, '28,80 €');
+    await button(root, 'Pašalinti kodą').fire('click');
+    assert.equal(totals.children[2].children[1].textContent, '3,75 €');
+    assert.equal(totals.children[3].children[1].textContent, '35,75 €');
   }));
 test('quantity changes refresh the server coupon preview without an address or payment request', () =>
   withDom(async () => {
@@ -889,6 +967,173 @@ function carrierClient() {
   return client;
 }
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+test('configured flat delivery prices display immediately before destination and follow method and quantity', () =>
+  withDom(async () => {
+    const root = new Element('div'),
+      client = carrierClient(),
+      initialize = client.initialize;
+    client.initialize = async () => {
+      const data = await initialize();
+      data.markets[0].delivery[0].customerFlatAmount = 450;
+      data.markets[0].delivery.push({
+        id: 'omniva',
+        label: 'Omniva',
+        kind: 'locker',
+        pricing: 'carrier',
+        amount: 0,
+        customerFlatAmount: 375,
+        customerCharge: 'single_parcel',
+        lockers: [
+          {
+            id: 'test',
+            label: 'TEST Vilnius',
+            city: 'Vilnius',
+            postalCode: '01101',
+            address: 'TEST 1',
+          },
+        ],
+      });
+      return data;
+    };
+    let calls = 0;
+    client.deliveryQuote = async () => {
+      calls++;
+      throw new Error('unexpected request');
+    };
+    await mountCheckout(root, {
+      client,
+      layout: 'one-page',
+      initialLines: [{ sku: 'couple', quantity: 1 }],
+    });
+    const totals = nodes(root).find((n) => n.attrs.class === 'checkout-totals');
+    assert.equal(totals.children[2].children[1].textContent, '4,50 €');
+    assert.equal(totals.children[3].children[1].textContent, '36,50 €');
+    field(root, 'delivery').value = 'omniva';
+    await field(root, 'delivery').fire('change');
+    assert.equal(totals.children[2].children[1].textContent, '3,75 €');
+    assert.equal(totals.children[3].children[1].textContent, '35,75 €');
+    field(root, 'couple').value = '2';
+    await nodes(root)
+      .find((n) => n.tag === 'form')
+      .fire('input', field(root, 'couple'));
+    assert.equal(totals.children[2].children[1].textContent, '3,75 €');
+    assert.equal(totals.children[3].children[1].textContent, '67,75 €');
+    assert.equal(calls, 0);
+  }));
+test('server tariff change between displayed flat rate and submit requires explicit new confirmation', () =>
+  withDom(async () => {
+    const root = new Element('div'),
+      client = carrierClient(),
+      initialize = client.initialize,
+      quote = client.quote;
+    client.initialize = async () => {
+      const data = await initialize();
+      data.markets[0].delivery[0].customerFlatAmount = 375;
+      return data;
+    };
+    client.deliveryQuote = async () => ({ id: 'changed-rate', expiresAt: Date.now() + 300000 });
+    client.quote = async (input) => {
+      const value = await quote(input);
+      return { ...value, amount: value.amount + 200, delivery: { amount: 650 } };
+    };
+    await mountCheckout(root, {
+      client,
+      layout: 'one-page',
+      initialLines: [{ sku: 'couple', quantity: 1 }],
+      renderPayment: async () => {},
+    });
+    fillOnePage(root);
+    const form = nodes(root).find((n) => n.tag === 'form');
+    await form.fire('submit');
+    assert.equal(client.created, undefined);
+    assert.ok(nodes(root).some((n) => n.textContent?.includes('Patikrinkite naują sumą')));
+    assert.ok(nodes(root).some((n) => n.textContent?.includes('38,50')));
+    await form.fire('submit');
+    assert.equal(client.created.deliveryQuoteId, 'changed-rate');
+  }));
+test('a selected locker obtains the carrier price before contact details are supplied', () =>
+  withDom(async () => {
+    const root = new Element('div'),
+      client = carrierClient(),
+      initialize = client.initialize;
+    client.initialize = async () => {
+      const data = await initialize();
+      data.markets[0].delivery.push({
+        id: 'omniva',
+        label: 'Omniva',
+        kind: 'locker',
+        pricing: 'carrier',
+        amount: 0,
+        lockers: [
+          {
+            id: 'vilnius',
+            label: 'Vilnius NORFA',
+            address: 'Salininkų g. 129A',
+            city: 'Vilnius',
+            postalCode: '77759',
+          },
+        ],
+      });
+      return data;
+    };
+    let received;
+    client.deliveryQuote = async (input) => {
+      received = input;
+      return { id: 'locker-rate', expiresAt: Date.now() + 300000 };
+    };
+    await mountCheckout(root, {
+      client,
+      layout: 'one-page',
+      initialLines: [{ sku: 'couple', quantity: 1 }],
+    });
+    field(root, 'delivery').value = 'omniva';
+    await field(root, 'delivery').fire('change');
+    assert.ok(nodes(root).some((n) => n.textContent === 'Pasirinkite paštomatą'));
+    field(root, 'lockerSearch').value = 'norfa';
+    await field(root, 'lockerSearch').fire('input');
+    await nodes(root)
+      .find((n) => n.attrs.role === 'option')
+      .fire('click');
+    await pause(700);
+    assert.equal(received.customer.lockerId, 'vilnius');
+    assert.equal(received.customer.name, '');
+    assert.ok(nodes(root).some((n) => n.textContent?.includes('4,50')));
+    await nodes(root)
+      .find((n) => n.tag === 'form')
+      .fire('submit');
+    assert.equal(client.created, undefined);
+  }));
+test('destination alone calculates carrier price; contact entry does not re-request it or allow an incomplete order', () =>
+  withDom(async () => {
+    const root = new Element('div'),
+      client = carrierClient();
+    let calls = 0;
+    client.deliveryQuote = async (input) => {
+      calls++;
+      assert.equal(input.customer.name, '');
+      assert.equal(input.customer.address.city, 'Vilnius');
+      assert.equal(input.customer.address.postalCode, '01101');
+      return { id: 'delivery-price', expiresAt: Date.now() + 300000 };
+    };
+    await mountCheckout(root, {
+      client,
+      layout: 'one-page',
+      initialLines: [{ sku: 'couple', quantity: 1 }],
+    });
+    const form = nodes(root).find((n) => n.tag === 'form');
+    field(root, 'city').value = 'Vilnius';
+    field(root, 'postalCode').value = '01101';
+    await form.fire('input', field(root, 'postalCode'));
+    await pause(700);
+    assert.equal(calls, 1);
+    assert.ok(nodes(root).some((n) => n.textContent?.includes('4,50')));
+    await form.fire('submit');
+    assert.equal(client.created, undefined);
+    field(root, 'name').value = 'Buyer';
+    await form.fire('input', field(root, 'name'));
+    await pause(700);
+    assert.equal(calls, 1, 'contact changes must not issue another carrier quote');
+  }));
 test('auto carrier quote and submit share one pending request and create once', () =>
   withDom(async () => {
     const root = new Element('div'),
@@ -901,7 +1146,7 @@ test('auto carrier quote and submit share one pending request and create once', 
       await new Promise((resolve) => {
         releases.push(resolve);
       });
-      return { id: 'shared' };
+      return { id: 'shared', expiresAt: Date.now() + 300000 };
     };
     const create = client.create;
     client.create = async (input) => {
@@ -927,6 +1172,138 @@ test('auto carrier quote and submit share one pending request and create once', 
     assert.equal(creates, 1);
     assert.equal(client.created.deliveryQuoteId, 'shared');
   }));
+test('nearly expired carrier quote refreshes before order creation without changing a stable price', () =>
+  withDom(async () => {
+    const root = new Element('div'),
+      client = carrierClient();
+    let calls = 0;
+    client.deliveryQuote = async () => ({
+      id: 'rate-' + ++calls,
+      expiresAt: Date.now() + (calls === 1 ? 1000 : 300000),
+    });
+    await mountCheckout(root, {
+      client,
+      layout: 'one-page',
+      initialLines: [{ sku: 'couple', quantity: 1 }],
+      renderPayment: async () => {},
+    });
+    fillOnePage(root);
+    const form = nodes(root).find((n) => n.tag === 'form');
+    await form.fire('input', field(root, 'postalCode'));
+    await pause(700);
+    assert.equal(calls, 1);
+    await form.fire('submit');
+    assert.equal(calls, 2);
+    assert.equal(client.created.deliveryQuoteId, 'rate-2');
+  }));
+test('a changed refreshed carrier price requires another buyer confirmation before order creation', () =>
+  withDom(async () => {
+    const root = new Element('div'),
+      client = carrierClient(),
+      baseQuote = client.quote;
+    let calls = 0;
+    client.deliveryQuote = async () => ({
+      id: 'rate-' + ++calls,
+      expiresAt: Date.now() + (calls === 1 ? 1000 : 300000),
+    });
+    client.quote = async (input) => {
+      const result = await baseQuote(input);
+      return calls === 1
+        ? result
+        : { ...result, amount: result.amount + 200, delivery: { amount: 650 } };
+    };
+    await mountCheckout(root, {
+      client,
+      layout: 'one-page',
+      initialLines: [{ sku: 'couple', quantity: 1 }],
+      renderPayment: async () => {},
+    });
+    fillOnePage(root);
+    const form = nodes(root).find((n) => n.tag === 'form');
+    await form.fire('input', field(root, 'postalCode'));
+    await pause(700);
+    await form.fire('submit');
+    assert.equal(client.created, undefined);
+    assert.ok(nodes(root).some((n) => n.textContent?.includes('Patikrinkite naują sumą')));
+    assert.ok(nodes(root).some((n) => n.textContent?.includes('38,50')));
+    await form.fire('submit');
+    assert.equal(client.created.deliveryQuoteId, 'rate-2');
+    assert.equal(calls, 2);
+  }));
+test('carrier rate without a valid future expiry cannot produce an order', () =>
+  withDom(async () => {
+    for (const expiresAt of [undefined, Date.now() - 1]) {
+      const root = new Element('div'),
+        client = carrierClient();
+      client.deliveryQuote = async () => ({ id: 'unsafe', expiresAt });
+      await mountCheckout(root, {
+        client,
+        layout: 'one-page',
+        initialLines: [{ sku: 'couple', quantity: 1 }],
+      });
+      fillOnePage(root);
+      await nodes(root)
+        .find((n) => n.tag === 'form')
+        .fire('submit');
+      assert.equal(client.created, undefined);
+      assert.match(
+        nodes(root).find((n) => n.attrs.role === 'alert')?.textContent,
+        /pristatymo kainos/i,
+      );
+    }
+  }));
+test('an expired delivery quote with free-shipping coupon refreshes and submits the new exact quote hash', () =>
+  withDom(async () => {
+    const realNow = Date.now;
+    let offset = 0;
+    Date.now = () => realNow() + offset;
+    try {
+      const root = new Element('div'),
+        client = carrierClient();
+      let calls = 0;
+      client.deliveryQuote = async () => ({
+        id: 'rate-' + ++calls,
+        expiresAt: Date.now() + 300000,
+      });
+      const free = (input) => {
+        const p = couponFixture(input);
+        p.discount.freeShipping = true;
+        return p;
+      };
+      client.discountPreview = async (input) => free(input);
+      client.quote = async (input) => {
+        const p = free(input);
+        return {
+          ...p,
+          quoteHash: 'hash-' + calls,
+          delivery: { amount: 0, amountBeforeDiscount: 450 },
+          discount: { ...p.discount, shippingAmount: 450 },
+        };
+      };
+      await mountCheckout(root, {
+        client,
+        layout: 'one-page',
+        initialLines: [{ sku: 'couple', quantity: 1 }],
+        renderPayment: async () => {},
+      });
+      field(root, 'discountCode').value = 'SAVE10';
+      await field(root, 'discountCode').fire('input');
+      await button(root, 'Pritaikyti').fire('click');
+      fillOnePage(root);
+      const form = nodes(root).find((n) => n.tag === 'form');
+      await form.fire('input', field(root, 'postalCode'));
+      await pause(700);
+      assert.equal(calls, 1);
+      offset = 301000;
+      await form.fire('submit');
+      assert.equal(calls, 2);
+      assert.equal(client.created.deliveryQuoteId, 'rate-2');
+      assert.equal(client.created.quoteHash, 'hash-2');
+      assert.equal(client.created.discountCode, 'SAVE10');
+    } finally {
+      Date.now = realNow;
+    }
+  }));
 test('failed carrier quote shows service feedback and explicit submit can retry', () =>
   withDom(async () => {
     const root = new Element('div'),
@@ -934,7 +1311,7 @@ test('failed carrier quote shows service feedback and explicit submit can retry'
     let calls = 0;
     client.deliveryQuote = async () => {
       if (++calls === 1) throw Error('commerce_connection_failed');
-      return { id: 'retried' };
+      return { id: 'retried', expiresAt: Date.now() + 300000 };
     };
     await mountCheckout(root, {
       client,
@@ -954,6 +1331,28 @@ test('failed carrier quote shows service feedback and explicit submit can retry'
     await form.fire('submit');
     assert.equal(calls, 2);
     assert.equal(client.created.deliveryQuoteId, 'retried');
+  }));
+test('unavailable carrier offer tells the buyer to choose another method without inventing a fee', () =>
+  withDom(async () => {
+    const root = new Element('div'),
+      client = carrierClient();
+    client.deliveryQuote = async () => {
+      throw Error('carrier_offer_unavailable');
+    };
+    await mountCheckout(root, {
+      client,
+      layout: 'one-page',
+      initialLines: [{ sku: 'couple', quantity: 1 }],
+    });
+    fillOnePage(root);
+    await nodes(root)
+      .find((n) => n.tag === 'form')
+      .fire('submit');
+    assert.match(
+      nodes(root).find((n) => n.attrs.role === 'alert')?.textContent,
+      /Pasirinkite kitą būdą/,
+    );
+    assert.equal(client.created, undefined);
   }));
 test('changed address cannot reuse an older pending carrier quote or clear a newer one', () =>
   withDom(async () => {
@@ -975,12 +1374,12 @@ test('changed address cannot reuse an older pending carrier quote or clear a new
     await form.fire('input', field(root, 'postalCode'));
     await pause(700);
     assert.equal(pending.length, 2);
-    pending[0].resolve({ id: 'stale' });
+    pending[0].resolve({ id: 'stale', expiresAt: Date.now() + 300000 });
     await pause(0);
     assert.equal(client.created, undefined);
     const submitting = form.fire('submit'),
       actualCalls = pending.length;
-    for (const p of pending.slice(1)) p.resolve({ id: 'current' });
+    for (const p of pending.slice(1)) p.resolve({ id: 'current', expiresAt: Date.now() + 300000 });
     await submitting;
     assert.equal(actualCalls, 2);
     assert.equal(client.created.deliveryQuoteId, 'current');

@@ -1,0 +1,29 @@
+{
+  "status": "local-verified",
+  "note": "These checks do not activate the market, charge a customer, or book a parcel.",
+  "checks": [
+    {
+      "command": "npm test",
+      "result": "PASS",
+      "evidence": "317 tests before the added combined flat-rate assertions."
+    },
+    {
+      "command": "node --test test/buyer-delivery.test.mjs test/multiparcel.test.mjs",
+      "result": "PASS",
+      "evidence": "10 tests including the added combined PLN and fixed buyer rate assertions and existing EUR and locker behavior."
+    },
+    {
+      "command": "npm run test:worker",
+      "result": "PASS",
+      "evidence": "Native local D1 and Worker smoke including signed payment facts and fixture shipment."
+    },
+    {
+      "command": "wrangler deploy --dry-run --keep-vars --config commerce-production.wrangler.jsonc",
+      "result": "PASS",
+      "evidence": "Production-target build compiled with the existing D1, R2, mail service and assets bindings."
+    }
+  ],
+  "eventId": "f1c655f8-e231-4183-ad1a-da7115ba0856",
+  "sequence": 2,
+  "at": "2026-11-29T12:03:51.187Z"
+}

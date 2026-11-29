@@ -239,4 +239,24 @@ test('PLN shipping keeps EUR settlement, carrier value and packed-order booking 
   assert.equal(command.payload.value, 3200);
   assert.equal(command.payload.quoteAmount, 1243);
   assert.equal((await service.getOrder(config.id, 'sandbox', order.id)).currency, 'PLN');
+
+  const repriced = await buyer.create(config.id, 'sandbox', { ...input, id: 'pl_repriced' }, read);
+  assert.equal(repriced.amount, 5842);
+  newConfig.markets.find((m) => m.country === 'PL').delivery[0].customerFlatAmount = 5990;
+  await service
+    .stmt('UPDATE stores SET config_json=? WHERE id=?', JSON.stringify(newConfig), config.id)
+    .run();
+  await assert.rejects(
+    service.quote(config.id, 'sandbox', { ...input, deliveryQuoteId: repriced.id }),
+    /delivery_quote_conflict/,
+  );
+  const fixed = await buyer.create(config.id, 'sandbox', { ...input, id: 'pl_fixed' }, read);
+  assert.equal(quotes.at(-1).currency, 'EUR');
+  assert.equal(fixed.amount, 5990);
+  assert.equal(fixed.currency, 'PLN');
+  const fixedQuote = await service.quote(config.id, 'sandbox', {
+    ...input,
+    deliveryQuoteId: fixed.id,
+  });
+  assert.equal(fixedQuote.delivery.amount, 5990);
 });

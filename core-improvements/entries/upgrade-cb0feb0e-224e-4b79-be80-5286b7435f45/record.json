@@ -1,0 +1,18 @@
+{
+  "siteId": "memocasting",
+  "summary": "Preserve deployed fixed rates when integrating PLN carrier settlement",
+  "category": "code",
+  "evidence": [
+    "The current Cloudflare commerce version identifies source 0215e1a3. A three-way comparison against the PLN branch exposed divergent buyer quote and immutable price validations. The merged regression covers flat PLN pricing, separate EUR carrier settlement, and invalidation of a previously returned dynamic offer."
+  ],
+  "paths": [
+    "commerce-core/src/buyer-delivery.mjs",
+    "commerce-core/src/service.mjs"
+  ],
+  "issue": "https://github.com/christianza1989/nisiniai-puslapiai-monetizavimui/issues/95",
+  "rollback": "Keep the PL market closed, keep the previous runtime and immutable orders, and roll back to the previously active Worker version if activation regresses an existing buyer flow.",
+  "id": "upgrade-cb0feb0e-224e-4b79-be80-5286b7435f45",
+  "branch": "codex/memo-pl-market-checkout-20261129",
+  "baseSha": "fd12ddfcef804cdaf5e9c57ad13977a20bdd222f",
+  "createdAt": "2026-11-29T12:03:34.087Z"
+}

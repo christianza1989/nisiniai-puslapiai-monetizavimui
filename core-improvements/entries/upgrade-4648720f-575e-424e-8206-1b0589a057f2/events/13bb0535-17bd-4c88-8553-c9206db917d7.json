@@ -1,0 +1,14 @@
+{
+  "status": "local-verified",
+  "note": "Checked on the fresh core base, with provider fixtures only.",
+  "checks": [
+    {
+      "command": "npm test",
+      "result": "PASS",
+      "evidence": "289 passed including Polish PLN payment and FX-independent original return URLs across retries and existing Lithuania/regional safeguards."
+    }
+  ],
+  "eventId": "13bb0535-17bd-4c88-8553-c9206db917d7",
+  "sequence": 2,
+  "at": "2026-11-29T09:49:32.363Z"
+}

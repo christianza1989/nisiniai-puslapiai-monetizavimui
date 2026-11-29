@@ -355,13 +355,12 @@ export class StripeCheckoutAdapter {
       'stripe_context_mismatch',
       403,
     );
+    const checkout = order.snapshot.checkout ?? config.checkout;
     const returnUrl =
-      uiMode === 'embedded'
-        ? config.checkout?.returnUrl || config.checkout?.successUrl
-        : config.checkout?.successUrl;
+      uiMode === 'embedded' ? checkout?.returnUrl || checkout?.successUrl : checkout?.successUrl;
     requireValue(
       typeof returnUrl === 'string' &&
-        (uiMode === 'embedded' || typeof config.checkout?.cancelUrl === 'string'),
+        (uiMode === 'embedded' || typeof checkout?.cancelUrl === 'string'),
       'checkout_urls_missing',
     );
     const base = new URL(returnUrl);
@@ -374,7 +373,7 @@ export class StripeCheckoutAdapter {
       'checkout_origin_invalid',
     );
     if (uiMode === 'hosted') {
-      const cancel = new URL(config.checkout.cancelUrl);
+      const cancel = new URL(checkout.cancelUrl);
       requireValue(
         cancel.origin === base.origin && !cancel.username && !cancel.password,
         'checkout_origin_invalid',
@@ -418,7 +417,7 @@ export class StripeCheckoutAdapter {
                 return_url: returnUrl,
                 redirect_on_completion: 'if_required',
               }
-            : { success_url: config.checkout.successUrl, cancel_url: config.checkout.cancelUrl }),
+            : { success_url: checkout.successUrl, cancel_url: checkout.cancelUrl }),
           expires_at: Math.floor(order.expires_at / 1000),
           integration_identifier: 'pinet-commerce-' + suffix,
           ...(order.snapshot.customer ? { customer_email: order.snapshot.customer.email } : {}),

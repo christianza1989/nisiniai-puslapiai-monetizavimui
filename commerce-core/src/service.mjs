@@ -282,6 +282,15 @@ export class CommerceService {
       country: market.country,
       currency: market.currency,
       policyVersion: market.policyVersion,
+      ...(market.checkout
+        ? {
+            checkout: {
+              successUrl: market.checkout.successUrl,
+              cancelUrl: market.checkout.cancelUrl,
+              ...(market.checkout.returnUrl ? { returnUrl: market.checkout.returnUrl } : {}),
+            },
+          }
+        : {}),
       lines: discounted.lines,
       ...(discounted.discount ? { discount: discounted.discount } : {}),
       delivery: {

@@ -44,6 +44,14 @@ shared legal document. Changing SDK bytes requires the site adapter's normal
 manifest regeneration and its actual integration test.
 
 0.10.3: productTitle applies to catalog labels and the saved-order screen.
+
+An admitted market can set `checkout.successUrl`, `checkout.cancelUrl`, and
+optionally `checkout.returnUrl` inside its market record. They use one origin
+from the store's host allowlist and HTTPS for production. The order snapshots
+those URLs at pricing time, so a later market change cannot reroute an earlier
+checkout attempt. Markets without an override and earlier snapshots continue
+using the store-level checkout configuration. A return page displays the
+current order state. Verified Stripe events still control payment and stock.
 For the latter it receives a shallow copy of the immutable order line,
 including sku and title, and the interface language. Callers may present a
 native display title for that SKU; the original order snapshot, money and

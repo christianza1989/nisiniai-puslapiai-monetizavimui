@@ -1,0 +1,20 @@
+{
+  "siteId": "memocasting",
+  "summary": "Preserve market-specific Checkout return URLs for shared-store orders",
+  "category": "code",
+  "evidence": [
+    "commerce-core/test/commerce.test.mjs covers PLN hosted and embedded Checkout, preserved retry parameters, Lithuanian legacy fallback, and cross-origin rejections."
+  ],
+  "paths": [
+    "commerce-core/src/validation.mjs",
+    "commerce-core/src/service.mjs",
+    "commerce-core/src/stripe-adapter.mjs",
+    "commerce-core/docs/STOREFRONT_CONTRACT_0_7.md"
+  ],
+  "issue": "https://github.com/christianza1989/nisiniai-puslapiai-monetizavimui/issues/95",
+  "rollback": "Revert this scope before admitting new market traffic; review existing pending sessions and their frozen return URLs before any runtime rollback.",
+  "id": "upgrade-4648720f-575e-424e-8206-1b0589a057f2",
+  "branch": "codex/memo-pl-market-checkout-20261129",
+  "baseSha": "25292e20219b735df7f04c5807dd4c100f98addc",
+  "createdAt": "2026-11-29T09:49:30.472Z"
+}

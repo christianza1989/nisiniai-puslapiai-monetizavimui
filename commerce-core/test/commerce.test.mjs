@@ -388,6 +388,93 @@ test('Stripe Checkout payload is stable across retries, dynamic and authoritativ
   assert.equal('automatic_tax' in calls[0].data, false);
   db.close();
 });
+test('Polish checkout uses PLN and keeps its return URL across a market update', async (t) => {
+  const db = new NodeDatabase();
+  t.after(() => db.close());
+  db.migrate();
+  const service = new CommerceService(db);
+  const store = fixtureStore();
+  store.hosts.push('poland.example');
+  const market = store.markets.find(({ country }) => country === 'PL');
+  market.checkout = {
+    successUrl: 'https://poland.example/potwierdzenie-zamowienia',
+    cancelUrl: 'https://poland.example/koszyk',
+    returnUrl: 'https://poland.example/koszyk',
+  };
+  await service.provisionStore(store, fixtureProducts());
+  for (const cancelUrl of ['https://store-a.example/cart', 'https://elsewhere.example/cart']) {
+    const invalid = structuredClone(store);
+    invalid.markets.find(({ country }) => country === 'PL').checkout.cancelUrl = cancelUrl;
+    await assert.rejects(
+      service.provisionStore(invalid, fixtureProducts()),
+      /invalid_market_checkout/,
+    );
+  }
+  const input = { ...cart(), country: 'PL', currency: 'PLN' };
+  const order = (await service.createOrder(store.id, 'sandbox', input, key(1))).order;
+  const embedded = (await service.createOrder(store.id, 'sandbox', input, key(2))).order;
+  const lithuanian = (await service.createOrder(store.id, 'sandbox', cart(), key(3))).order;
+  assert.equal(order.amount, 14900);
+  assert.equal(order.snapshot.country, 'PL');
+  assert.deepEqual(order.snapshot.checkout, market.checkout);
+  assert.equal(lithuanian.snapshot.checkout, undefined);
+  const calls = [];
+  const adapter = new StripeCheckoutAdapter({
+    webhookSecret: 'fixture-secret',
+    accountRef: store.paymentAccountRef,
+    environment: 'sandbox',
+    publishableKey: 'pk_test_fixture012345',
+    client: {
+      checkout: {
+        sessions: {
+          create: async (data, options) => {
+            calls.push({ data, options });
+            const isEmbedded = data.ui_mode === 'embedded_page';
+            return {
+              id: 'cs_' + data.client_reference_id.replaceAll('-', ''),
+              ui_mode: isEmbedded ? 'embedded_page' : 'hosted_page',
+              url: isEmbedded ? null : 'https://checkout.stripe.test/fixture',
+              client_secret: isEmbedded ? 'fixture_checkout_secret' : null,
+              status: 'open',
+              metadata: data.metadata,
+              client_reference_id: data.client_reference_id,
+              amount_total: data.line_items.reduce(
+                (sum, item) => sum + item.quantity * item.price_data.unit_amount,
+                0,
+              ),
+              currency: data.line_items[0].price_data.currency,
+              expires_at: data.expires_at,
+              livemode: false,
+            };
+          },
+        },
+      },
+    },
+  });
+  const newerStore = structuredClone(store);
+  newerStore.markets.find(({ country }) => country === 'PL').checkout.returnUrl =
+    'https://poland.example/alternate-cart';
+  await adapter.createSession(embedded, store, { uiMode: 'embedded' });
+  await adapter.createSession(embedded, newerStore, { uiMode: 'embedded' });
+  assert.deepEqual(calls[0], calls[1]);
+  assert.equal(calls[0].data.return_url, 'https://poland.example/koszyk');
+  assert.ok(calls[0].data.line_items.every((item) => item.price_data.currency === 'pln'));
+  assert.equal('payment_method_types' in calls[0].data, false);
+  await service.checkout(store.id, 'sandbox', order.id, adapter);
+  assert.equal(calls[2].data.success_url, 'https://poland.example/potwierdzenie-zamowienia');
+  assert.equal(calls[2].data.cancel_url, 'https://poland.example/koszyk');
+  await adapter.createSession(lithuanian, store);
+  assert.equal(calls[3].data.success_url, store.checkout.successUrl);
+  assert.equal(calls[3].data.line_items[0].price_data.currency, 'eur');
+
+  const pending = await service.getOrder(store.id, 'sandbox', order.id);
+  await service.acceptPayment(store.id, 'sandbox', payment(pending, store.id));
+  const paid = await service.getOrder(store.id, 'sandbox', order.id);
+  assert.equal(paid.payment_state, 'paid');
+  assert.equal(paid.currency, 'PLN');
+  assert.equal(paid.snapshot.country, 'PL');
+});
+
 test('HTTP quote/order/token/origin/body/operator boundaries', async () => {
   const { db, service } = await setup();
   const handler = createHandler({ service, environment: 'sandbox' });

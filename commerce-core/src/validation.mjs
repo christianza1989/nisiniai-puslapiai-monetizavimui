@@ -228,7 +228,33 @@ export function validateStore(store) {
       ),
     'invalid_markets',
   );
-  for (const market of store.markets)
+  for (const market of store.markets) {
+    if (market.checkout !== undefined) {
+      const checkout = market.checkout;
+      let urls;
+      try {
+        urls = [
+          checkout.successUrl,
+          checkout.cancelUrl,
+          checkout.returnUrl ?? checkout.successUrl,
+        ].map((value) => new URL(value));
+      } catch {
+        /* Rejected below. */
+      }
+      requireValue(
+        urls?.every(
+          (url) =>
+            url.origin === urls[0].origin &&
+            store.hosts.includes(url.host) &&
+            !url.username &&
+            !url.password &&
+            !url.hash &&
+            (url.protocol === 'https:' ||
+              (store.environment === 'sandbox' && url.protocol === 'http:')),
+        ),
+        'invalid_market_checkout',
+      );
+    }
     for (const d of market.delivery) {
       requireValue(
         d.customerCharge === undefined ||
@@ -257,6 +283,7 @@ export function validateStore(store) {
         );
       }
     }
+  }
   requireValue(
     new Set(store.markets.map((m) => m.country)).size === store.markets.length,
     'duplicate_market',

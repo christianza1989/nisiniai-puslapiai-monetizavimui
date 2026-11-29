@@ -251,6 +251,7 @@ export class CommerceService {
             delivery.serviceIds?.includes(q.providerServiceId) &&
             q.dispatchHash === (await digest(canonical(configuredDispatch(store, delivery)))) &&
             q.public.currency === market.currency &&
+            canonical(q.carrierExchange ?? null) === canonical(market.carrierExchange ?? null) &&
             q.itemsHash === (await digest(canonical(priced))),
           'delivery_quote_conflict',
           409,
@@ -282,6 +283,7 @@ export class CommerceService {
       country: market.country,
       currency: market.currency,
       policyVersion: market.policyVersion,
+      ...(market.carrierExchange ? { carrierExchange: market.carrierExchange } : {}),
       ...(market.checkout
         ? {
             checkout: {

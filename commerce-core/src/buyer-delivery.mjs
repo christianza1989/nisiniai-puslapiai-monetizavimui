@@ -5,6 +5,7 @@ import {
   canonical,
   digest,
   integer,
+  convertCarrierMinor,
 } from './validation.mjs';
 import { configuredDispatch, selectedLocker, lockerLocation } from './delivery-lockers.mjs';
 import { planParcels, customerPricedParcel, shipmentPart } from './parcels.mjs';
@@ -52,9 +53,10 @@ export class BuyerDeliveryQuotes {
       'carrier_quotes_not_connected',
       503,
     );
-    const method = config.markets
-      .find((m) => m.country === input.country && m.currency === input.currency)
-      ?.delivery.find((d) => d.id === input.deliveryId);
+    const market = config.markets.find(
+      (m) => m.country === input.country && m.currency === input.currency,
+    );
+    const method = market?.delivery.find((d) => d.id === input.deliveryId);
     const dispatch = configuredDispatch(config, method);
     const requestHash = await deliveryFingerprint(input, method);
     const old = await this.s.one(
@@ -90,10 +92,7 @@ export class BuyerDeliveryQuotes {
     );
     const packages = planParcels({ snapshot: base }, { mode: 'individual' });
     requireValue(
-      config.dispatch?.country === 'LT' &&
-        config.dispatch.city &&
-        config.dispatch.postalCode &&
-        base.currency === 'EUR',
+      config.dispatch?.country === 'LT' && config.dispatch.city && config.dispatch.postalCode,
       'shipping_origin_not_found',
       503,
     );
@@ -124,8 +123,11 @@ export class BuyerDeliveryQuotes {
         isCompany: input.customer.isCompany === true,
       },
       parcels: chargedPart.parcels,
-      value: chargedPart.value,
-      currency: base.currency,
+      value: Math.max(
+        1,
+        convertCarrierMinor(chargedPart.value, base.currency, market.carrierExchange),
+      ),
+      currency: 'EUR',
     });
     const selected = offers
       .filter(
@@ -134,16 +136,16 @@ export class BuyerDeliveryQuotes {
           (method.senderMode !== 'locker' ||
             (o.senderAddressType === method.courier.toUpperCase() &&
               o.recipientAddressType === method.courier.toUpperCase())) &&
-          o.currency === base.currency &&
+          o.currency === 'EUR' &&
           integer(o.amount, 1),
       )
       .sort((a, b) => a.amount - b.amount || a.serviceId.localeCompare(b.serviceId))[0];
     requireValue(selected, 'carrier_offer_unavailable', 409);
     const publicQuote = {
       deliveryId: input.deliveryId,
-      amount: selected.amount,
-      currency: selected.currency,
-      label: selected.name,
+      amount: convertCarrierMinor(selected.amount, base.currency, market.carrierExchange, false),
+      currency: base.currency,
+      label: market.carrierExchange ? method.label : selected.name,
       expiresAt: this.s.now() + 300000,
     };
     const payload = {
@@ -151,6 +153,7 @@ export class BuyerDeliveryQuotes {
       providerServiceId: selected.serviceId,
       provider: adapter.provider,
       accountRef: adapter.accountRef,
+      ...(market.carrierExchange ? { carrierExchange: market.carrierExchange } : {}),
       packageMode: 'individual',
       ...(singleCharge
         ? {

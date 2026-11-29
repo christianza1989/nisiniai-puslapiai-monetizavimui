@@ -1,0 +1,23 @@
+{
+  "siteId": "memocasting",
+  "summary": "Separate PLN customer charges from EUR carrier values and booking budgets",
+  "category": "code",
+  "evidence": [
+    "Live account LT to PL offers and frozen NBP table reproduced the EUR carrier gate. commerce-core/test/buyer-delivery.test.mjs checks exact grosz quote, EUR carrier request, stale rates, existing paid snapshots, and booking cost check."
+  ],
+  "paths": [
+    "commerce-core/docs/STOREFRONT_CONTRACT_0_7.md",
+    "commerce-core/src/buyer-delivery.mjs",
+    "commerce-core/src/service.mjs",
+    "commerce-core/src/shipment-commands.mjs",
+    "commerce-core/src/shipping-automation.mjs",
+    "commerce-core/src/shipping.mjs",
+    "commerce-core/src/validation.mjs"
+  ],
+  "issue": "https://github.com/christianza1989/nisiniai-puslapiai-monetizavimui/issues/95",
+  "rollback": "Keep international checkout closed pending parity. Revert the scoped code before admitting PLN traffic, or retain old paid order snapshots and safely disable the affected market during recovery.",
+  "id": "upgrade-e34c36c4-87b7-4024-968e-a74a2741599f",
+  "branch": "codex/memo-pl-market-checkout-20261129",
+  "baseSha": "7c8e0611aed58d11a480c4a31caae91e7186490c",
+  "createdAt": "2026-11-29T11:35:16.438Z"
+}

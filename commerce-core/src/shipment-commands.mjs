@@ -6,6 +6,7 @@ import {
   canonical,
   digest,
   CommerceError,
+  convertCarrierMinor,
 } from './validation.mjs';
 import { requireOperation } from './admission.mjs';
 import { shipmentPart } from './parcels.mjs';
@@ -104,7 +105,7 @@ export class ShipmentCommands {
     requireValue(
       offer &&
         offer.amount <= input.maxCost &&
-        offer.currency === plan.payload.currency &&
+        offer.currency === 'EUR' &&
         quote.payload.environment === env &&
         quote.payload.accountRef === config.shippingAccountRef,
       'shipment_quote_mismatch',
@@ -163,7 +164,11 @@ export class ShipmentCommands {
         ...(customer.locker ? { locker: customer.locker } : {}),
       },
       ...part,
-      currency: plan.payload.currency,
+      value: Math.max(
+        1,
+        convertCarrierMinor(part.value, plan.payload.currency, plan.payload.carrierExchange),
+      ),
+      currency: offer.currency,
       serviceId: offer.serviceId,
       quoteAmount: offer.amount,
     };

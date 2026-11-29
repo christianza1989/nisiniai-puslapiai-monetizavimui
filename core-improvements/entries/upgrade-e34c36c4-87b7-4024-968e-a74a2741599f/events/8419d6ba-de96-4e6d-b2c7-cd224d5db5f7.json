@@ -1,0 +1,19 @@
+{
+  "status": "local-verified",
+  "note": "Carrier quotes were read only. PLN/EUR settlement behavior was exercised with provider fixtures.",
+  "checks": [
+    {
+      "command": "npm test",
+      "result": "PASS",
+      "evidence": "290 tests including stale FX quote protection, stable paid order rate, EUR carrier payload, and EUR budget."
+    },
+    {
+      "command": "npm run build:worker",
+      "result": "PASS",
+      "evidence": "Wrangler 4.149.0 dry run on sandbox configuration."
+    }
+  ],
+  "eventId": "8419d6ba-de96-4e6d-b2c7-cd224d5db5f7",
+  "sequence": 2,
+  "at": "2026-11-29T11:35:18.975Z"
+}

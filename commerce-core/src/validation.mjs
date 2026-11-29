@@ -160,6 +160,27 @@ export function customerSnapshot(input, country, delivery) {
   } else requireValue(input.lockerId === undefined, 'locker_not_enabled');
   return result;
 }
+function validCarrierExchange(currency, exchange) {
+  return (
+    currency === 'PLN' &&
+    integer(exchange?.plnPerEurTenThousandths, 1, 1000000) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(exchange?.effectiveDate) &&
+    /^\d{3}\/A\/NBP\/\d{4}$/.test(exchange?.table)
+  );
+}
+
+// The Siųsk pigiau settlement unit is EUR cents. The customer's order,
+// receipts and payment amounts retain the market currency and frozen rate.
+export function convertCarrierMinor(amount, currency, exchange, toProvider = true) {
+  requireValue(integer(amount, 0), 'carrier_amount_invalid');
+  if (currency === 'EUR') return amount;
+  requireValue(validCarrierExchange(currency, exchange), 'carrier_currency_not_supported', 409);
+  const rate = BigInt(exchange.plnPerEurTenThousandths);
+  const [numerator, denominator] = toProvider ? [10000n, rate] : [rate, 10000n];
+  const result = Number((BigInt(amount) * numerator + denominator / 2n) / denominator);
+  requireValue(Number.isSafeInteger(result), 'carrier_amount_invalid');
+  return result;
+}
 export function validateStore(store) {
   requireValue(identifier(store?.id) && identifier(store.legalEntityId), 'invalid_store');
   requireValue(['sandbox', 'production'].includes(store.environment), 'invalid_environment');
@@ -229,6 +250,11 @@ export function validateStore(store) {
     'invalid_markets',
   );
   for (const market of store.markets) {
+    if (market.carrierExchange !== undefined)
+      requireValue(
+        validCarrierExchange(market.currency, market.carrierExchange),
+        'invalid_carrier_exchange',
+      );
     if (market.checkout !== undefined) {
       const checkout = market.checkout;
       let urls;

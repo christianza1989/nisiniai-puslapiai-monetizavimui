@@ -1,4 +1,11 @@
-import { requireValue, integer, digest, canonical, CommerceError } from './validation.mjs';
+import {
+  requireValue,
+  integer,
+  digest,
+  canonical,
+  CommerceError,
+  convertCarrierMinor,
+} from './validation.mjs';
 import { ShippingOperations } from './shipping.mjs';
 import { ShipmentCommands, completeSender } from './shipment-commands.mjs';
 import { planParcels } from './parcels.mjs';
@@ -53,7 +60,12 @@ export class ShippingAutomation {
     );
     const subsidy = policy.maxCarrierSubsidyMinor ?? 0;
     requireValue(integer(subsidy, 0, 50000), 'automatic_shipping_budget_invalid');
-    const maxCost = order.snapshot.delivery.amount + subsidy;
+    const maxCost =
+      convertCarrierMinor(
+        order.snapshot.delivery.amount,
+        order.currency,
+        order.snapshot.carrierExchange,
+      ) + subsidy;
     const read = this.options.shippingReadAdapters?.[store];
     requireValue(
       read && read.accountRef === config.shippingAccountRef && read.environment === env,

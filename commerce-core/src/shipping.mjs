@@ -1,4 +1,11 @@
-import { requireValue, identifier, integer, canonical, digest } from './validation.mjs';
+import {
+  requireValue,
+  identifier,
+  integer,
+  canonical,
+  digest,
+  convertCarrierMinor,
+} from './validation.mjs';
 import { planParcels, shipmentPart } from './parcels.mjs';
 import { Backoffice } from './backoffice.mjs';
 import { requireOperation } from './admission.mjs';
@@ -182,6 +189,9 @@ export class ShippingOperations {
           },
           value: order.amount - order.snapshot.delivery.amount,
           currency: order.currency,
+          ...(order.snapshot.carrierExchange
+            ? { carrierExchange: order.snapshot.carrierExchange }
+            : {}),
         },
       },
       actor,
@@ -222,17 +232,13 @@ export class ShippingOperations {
     const part = shipmentPart(order, p, input.parcelIndex);
     if (p.recipient.locker || p.origin.locker)
       requireValue(part.parcels.length === 1, 'carrier_locker_parcel_limit', 409);
-    requireValue(
-      p.currency === 'EUR' && integer(p.value, 1),
-      'carrier_currency_not_supported',
-      409,
-    );
+    requireValue(integer(p.value, 1), 'carrier_currency_not_supported', 409);
     const offers = await adapter.quote({
       sender: p.origin,
       recipient: p.recipient,
       parcels: part.parcels,
-      value: part.value,
-      currency: p.currency,
+      value: Math.max(1, convertCarrierMinor(part.value, p.currency, p.carrierExchange)),
+      currency: 'EUR',
     });
     requireValue(
       Array.isArray(offers) &&
@@ -242,7 +248,7 @@ export class ShippingOperations {
             identifier(o.serviceId) &&
             text(o.name, 1, 200) &&
             integer(o.amount, 1) &&
-            o.currency === p.currency,
+            o.currency === 'EUR',
         ),
       'carrier_offer_invalid',
       502,

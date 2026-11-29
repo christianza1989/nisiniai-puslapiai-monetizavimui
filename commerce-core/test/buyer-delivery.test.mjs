@@ -4,7 +4,10 @@ import { NodeDatabase } from '../src/node-db.mjs';
 import { CommerceService } from '../src/service.mjs';
 import { BuyerDeliveryQuotes } from '../src/buyer-delivery.mjs';
 import { CatalogOperations } from '../src/catalog.mjs';
-import { fixtureStore, fixtureProducts, cart, key } from './fixtures.mjs';
+import { ShippingOperations } from '../src/shipping.mjs';
+import { ShipmentCommands } from '../src/shipment-commands.mjs';
+import { ShippingAutomation } from '../src/shipping-automation.mjs';
+import { fixtureStore, fixtureProducts, cart, key, fakeCheckout, payment } from './fixtures.mjs';
 test('buyer shipping price is provider-bound, address/cart/profile scoped and persists into one replayable order after quote expiry', async () => {
   let now = Date.now(),
     calls = 0;
@@ -105,4 +108,135 @@ test('buyer shipping price is provider-bound, address/cart/profile scoped and pe
     (error) => error.code === 'invalid_delivery_quote_id' && error.status === 400,
   );
   db.close();
+});
+
+test('PLN shipping keeps EUR settlement, carrier value and packed-order booking limits separate', async (t) => {
+  const db = new NodeDatabase();
+  t.after(() => db.close());
+  db.migrate();
+  const service = new CommerceService(db);
+  const exchange = {
+    plnPerEurTenThousandths: 44673,
+    effectiveDate: '2026-11-27',
+    table: '231/A/NBP/2026',
+  };
+  const config = {
+    ...fixtureStore(),
+    requireCustomer: true,
+    shippingAccountRef: 'carrier_fixture',
+    dispatch: {
+      name: 'Sender Example',
+      line1: 'Test g. 1',
+      city: 'Vilnius',
+      country: 'LT',
+      postalCode: '02211',
+      phone: '+37060000000',
+      email: 'sender@example.test',
+      isCompany: false,
+    },
+    automationPolicy: { autoPrepareIndividualShipments: true, maxCarrierSubsidyMinor: 0 },
+  };
+  const market = config.markets.find((m) => m.country === 'PL');
+  market.carrierExchange = exchange;
+  market.delivery = [
+    {
+      id: 'door',
+      kind: 'door',
+      amount: 0,
+      pricing: 'carrier',
+      serviceIds: ['414'],
+      label: 'Kurier Economy',
+    },
+  ];
+  const products = fixtureProducts().map((p) =>
+    p.sku === 'couple' ? { ...p, prices: { ...p.prices, PL: 14295 } } : p,
+  );
+  await service.provisionStore(config, products);
+  const input = {
+    ...cart(),
+    country: 'PL',
+    currency: 'PLN',
+    deliveryId: 'door',
+    customer: {
+      name: 'Testowy Odbiorca',
+      email: 'buyer@example.test',
+      phone: '+48600000000',
+      address: { country: 'PL', line1: 'Testowa 1', city: 'Warszawa', postalCode: '00-001' },
+    },
+  };
+  const quotes = [];
+  let fee = 1243;
+  const read = {
+    environment: 'sandbox',
+    accountRef: 'carrier_fixture',
+    provider: 'sendparcel',
+    quote: async (query) => {
+      quotes.push(query);
+      return [{ serviceId: '414', name: 'Economy Ofisas-Kurjeris', amount: fee, currency: 'EUR' }];
+    },
+  };
+  const buyer = new BuyerDeliveryQuotes(service);
+  const offered = await buyer.create(config.id, 'sandbox', { ...input, id: 'pl_quote' }, read);
+  assert.equal(quotes[0].currency, 'EUR');
+  assert.equal(quotes[0].value, 3200);
+  assert.equal(offered.amount, 5553);
+  assert.equal(offered.currency, 'PLN');
+  assert.equal(offered.label, 'Kurier Economy');
+  const start = { ...input, deliveryQuoteId: offered.id };
+  const order = (await service.createOrder(config.id, 'sandbox', start, key(11))).order;
+  assert.equal(order.amount, 19848);
+  assert.deepEqual(order.snapshot.carrierExchange, exchange);
+  await service.checkout(config.id, 'sandbox', order.id, fakeCheckout);
+  await service.acceptPayment(
+    config.id,
+    'sandbox',
+    payment(await service.getOrder(config.id, 'sandbox', order.id)),
+  );
+
+  const newConfig = structuredClone(config);
+  newConfig.markets.find((m) => m.country === 'PL').carrierExchange.plnPerEurTenThousandths = 47000;
+  await service
+    .stmt('UPDATE stores SET config_json=? WHERE id=?', JSON.stringify(newConfig), config.id)
+    .run();
+  await assert.rejects(service.quote(config.id, 'sandbox', start), /delivery_quote_conflict/);
+  await service.stmt("UPDATE orders SET fulfillment_state='ready' WHERE id=?", order.id).run();
+  const automation = new ShippingAutomation(service, {
+    shippingReadAdapters: { [config.id]: read },
+  });
+  fee = 1244;
+  await assert.rejects(
+    automation.preparePacked(config.id, 'sandbox', order.id),
+    /automatic_shipping_cost_exceeded/,
+  );
+  const ops = new ShippingOperations(service);
+  fee = 1243;
+  const planId = 'auto_' + order.id;
+  const operatorQuote = await ops.quote(
+    config.id,
+    'sandbox',
+    planId,
+    { id: 'operator_quote' },
+    read,
+    'operator',
+  );
+  assert.equal(quotes.at(-1).value, 3200);
+  const plan = operatorQuote.record.payload;
+  assert.equal(plan.offers[0].currency, 'EUR');
+  const { command } = await new ShipmentCommands(service).prepare(
+    config.id,
+    'sandbox',
+    order.id,
+    {
+      id: 'pl_order_shipment',
+      planId,
+      quoteId: 'operator_quote',
+      serviceId: '414',
+      maxCost: 1243,
+    },
+    'operator',
+  );
+  assert.equal(command.payload.currency, 'EUR');
+  assert.equal(command.payload.value, 3200);
+  assert.equal(command.payload.quoteAmount, 1243);
+  assert.equal((await service.getOrder(config.id, 'sandbox', order.id)).currency, 'PLN');
 });

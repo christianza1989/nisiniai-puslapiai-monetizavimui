@@ -52,6 +52,14 @@ those URLs at pricing time, so a later market change cannot reroute an earlier
 checkout attempt. Markets without an override and earlier snapshots continue
 using the store-level checkout configuration. A return page displays the
 current order state. Verified Stripe events still control payment and stock.
+
+A PLN market can set `carrierExchange` using the NBP table number, effective
+date, and `plnPerEurTenThousandths`. Customer delivery quotes and payments
+remain in grosz. The rate is bound to the quote and order. Changing a rate
+requires a new buyer quote, and existing paid orders continue using their
+original rate for the declared carrier value and shipping budget. Siųsk pigiau
+receives EUR cents for carrier values and booking limits. The store's booking
+subsidy remains an amount in EUR cents.
 For the latter it receives a shallow copy of the immutable order line,
 including sku and title, and the interface language. Callers may present a
 native display title for that SKU; the original order snapshot, money and

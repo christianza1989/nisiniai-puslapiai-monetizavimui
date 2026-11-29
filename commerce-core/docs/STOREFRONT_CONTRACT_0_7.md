@@ -56,6 +56,15 @@ current order state. Verified Stripe events still control payment and stock.
 A market checkout can select a Stripe `paymentMethodConfiguration` and locale.
 Both are frozen with the return URLs for new orders. Sessions without those
 settings continue using the Stripe account defaults.
+German checkout uses locale `de` in both Germany and Austria. The order
+validates the destination independently: DE postal codes have five digits,
+AT postal codes have four.
+
+For a carrier-priced locker method, the quote and its fingerprint use the
+configured terminal's city and postal code. The buyer supplies the terminal
+ID. For a fixed buyer tariff, checkout shows the configured market label and
+amount, while shipment preparation retains the selected service ID and
+provider amount.
 
 A PLN market can set `carrierExchange` using the NBP table number, effective
 date, and `plnPerEurTenThousandths`. Customer delivery quotes and payments

@@ -9,11 +9,13 @@ import {
 } from './validation.mjs';
 import { configuredDispatch, selectedLocker, lockerLocation } from './delivery-lockers.mjs';
 import { planParcels, customerPricedParcel, shipmentPart } from './parcels.mjs';
+function deliveryAddress(input, method) {
+  return method?.kind === 'locker'
+    ? lockerLocation(selectedLocker(method, input.customer?.lockerId))
+    : input.customer?.address;
+}
 export function deliveryFingerprint(input, method) {
-  const address =
-    method?.kind === 'locker' && method.senderMode === 'locker'
-      ? lockerLocation(selectedLocker(method, input.customer?.lockerId))
-      : input.customer?.address;
+  const address = deliveryAddress(input, method);
   requireValue(
     address &&
       address.country === input.country &&
@@ -108,10 +110,7 @@ export class BuyerDeliveryQuotes {
         'carrier_locker_parcel_limit',
         409,
       );
-    const target =
-      method.senderMode === 'locker'
-        ? lockerLocation(selectedLocker(method, input.customer?.lockerId))
-        : input.customer.address;
+    const target = deliveryAddress(input, method);
     const chargedPart = singleCharge
       ? shipmentPart(
           { snapshot: base },
@@ -152,7 +151,10 @@ export class BuyerDeliveryQuotes {
         method.customerFlatAmount ??
         convertCarrierMinor(selected.amount, base.currency, market.carrierExchange, false),
       currency: base.currency,
-      label: market.carrierExchange ? method.label : selected.name,
+      label:
+        market.carrierExchange || method.customerFlatAmount !== undefined
+          ? method.label
+          : selected.name,
       expiresAt: this.s.now() + 300000,
     };
     const payload = {

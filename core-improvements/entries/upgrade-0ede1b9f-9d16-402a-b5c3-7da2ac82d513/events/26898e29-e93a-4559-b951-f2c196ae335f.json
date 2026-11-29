@@ -1,0 +1,24 @@
+{
+  "checks": [
+    {
+      "result": "PASS",
+      "command": "npm test",
+      "evidence": "323 checks passed at the code revision including four market checkout, signed event, shipment and archived label fixtures."
+    },
+    {
+      "result": "PASS",
+      "command": "npm run test:worker",
+      "evidence": "Native workerd and D1 smoke verified signed asynchronous Stripe events, replay, stock and parcel workflows."
+    },
+    {
+      "result": "PASS",
+      "command": "npm run build:worker",
+      "evidence": "Wrangler dry-run bundled the commerce Worker and bound its local test assets."
+    }
+  ],
+  "status": "local-verified",
+  "note": "Initial fixture exposed an unbound courier-to-locker address and need to distinguish the configured buyer label from carrier data. Four real sandbox card payments and embedded Session creations were checked separately. Carrier PDF coverage here uses test fixtures.",
+  "eventId": "26898e29-e93a-4559-b951-f2c196ae335f",
+  "sequence": 2,
+  "at": "2026-11-29T16:20:37.570Z"
+}

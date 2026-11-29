@@ -166,6 +166,43 @@ const translations = {
     'Saadetise olek',
   ],
 };
+translations.de = [
+  'Bestellung',
+  'Artikel',
+  'Menge',
+  'Land',
+  'Versand',
+  'Vor- und Nachname',
+  'E-Mail-Adresse',
+  'Telefonnummer mit Ländervorwahl',
+  'Straße und Hausnummer',
+  'Ort',
+  'Postleitzahl',
+  'Abholstation',
+  'Ich akzeptiere die Kaufbedingungen',
+  'Gesamtbetrag prüfen',
+  'Bestellung aufgeben',
+  'Bezahlen',
+  'Status aktualisieren',
+  'Widerruf melden',
+  'Neue Bestellung',
+  'Testumgebung',
+  'Der Verkauf wird vorbereitet',
+  'Betrag',
+  'Zahlung ausstehend',
+  'Bezahlt',
+  'Teilweise erstattet',
+  'Erstattet',
+  'Zahlung fehlgeschlagen',
+  'Bestellung gespeichert',
+  'Widerruf gespeichert',
+  'Der Vorgang ist fehlgeschlagen. Prüfen Sie Ihre Angaben und versuchen Sie es erneut.',
+  'Die Verbindung wurde unterbrochen. Bitte versuchen Sie es erneut.',
+  'Für dieses Land sind noch keine Versandarten verfügbar.',
+  'Wählen Sie eine Versandart und prüfen Sie den Gesamtbetrag.',
+  'Dokumente',
+  'Sendungsstatus',
+];
 const element = (tag, attrs = {}, ...children) => {
   const el = document.createElement(tag);
   for (const [key, value] of Object.entries(attrs)) {
@@ -221,6 +258,17 @@ const buyerMessages = {
     canceled: 'Tellimuse täitmine on tühistatud.',
     returned: 'Kauba tagastamine on registreeritud.',
   },
+};
+buyerMessages.de = {
+  empty: 'Ihr Warenkorb ist leer.',
+  unpaid: 'Unbezahlt',
+  catalogue: 'Set auswählen',
+  expired: 'Die Reservierung ist abgelaufen. Bitte starten Sie eine neue Bestellung.',
+  paymentOff: 'Zahlungen sind derzeit nicht verfügbar.',
+  delivery: 'Bestätigte Versandart',
+  held: 'Die Bearbeitung wurde angehalten. Bitte wenden Sie sich an den Kundenservice.',
+  canceled: 'Die Bearbeitung wurde storniert.',
+  returned: 'Die Rücksendung wurde erfasst.',
 };
 export function resolveTermsLink(termsUrl, context, origin) {
   try {
@@ -327,6 +375,22 @@ const discountMessages = {
       'Toodete summa on selle koodi jaoks liiga väike. Kontrollige tingimusi või eemaldage kood.',
     network: 'Koodi ei saanud kontrollida. Proovige uuesti.',
   },
+};
+discountMessages.de = {
+  code: 'Rabattcode',
+  placeholder: 'Code eingeben',
+  apply: 'Einlösen',
+  remove: 'Code entfernen',
+  discount: 'Rabatt',
+  checking: 'Code wird geprüft…',
+  applied: 'Der Code wurde eingelöst.',
+  freeShipping: 'Kostenloser Versand',
+  paymentMinimum:
+    'Nach Abzug des Rabatts muss der Betrag mindestens 0,50 € betragen. Ändern Sie die Artikel oder entfernen Sie den Code.',
+  invalid: 'Der Code ist ungültig oder wurde bereits zu oft verwendet.',
+  minimum:
+    'Der Warenwert ist für diesen Code zu niedrig. Prüfen Sie die Bedingungen oder entfernen Sie den Code.',
+  network: 'Der Code konnte nicht geprüft werden. Bitte versuchen Sie es erneut.',
 };
 export function quoteDiscountAmount(quote) {
   if (!quote.discount) return 0;
@@ -517,6 +581,47 @@ const onePageMessages = {
   },
 };
 
+onePageMessages.de = {
+  intro: 'Produkte auswählen, Versand festlegen und bezahlen.',
+  items: 'Ihre Auswahl',
+  contact: 'Kontaktdaten',
+  contactHint: 'Wir senden die Bestellinformationen an diese E-Mail-Adresse.',
+  address: 'Lieferadresse',
+  method: 'Versandart',
+  summary: 'Bestellübersicht',
+  subtotal: 'Warenwert',
+  shipping: 'Versand',
+  total: 'Gesamtsumme',
+  calculated: 'Abhängig von der Lieferadresse',
+  destinationNeeded: 'Ort und Postleitzahl eingeben',
+  lockerNeeded: 'Abholstation auswählen',
+  calculatingDelivery: 'Versandkosten werden ermittelt…',
+  updatedPrice:
+    'Die Versandkosten wurden aktualisiert. Prüfen Sie die Summe und fahren Sie mit der Zahlung fort.',
+  offerUnavailable:
+    'Für diese Versandart konnten keine Kosten ermittelt werden. Wählen Sie eine andere Versandart oder versuchen Sie es später erneut.',
+  continue: 'Weiter zur Zahlung',
+  checking: 'Gesamtbetrag wird geprüft…',
+  remove: 'Entfernen',
+  decrease: 'Menge verringern',
+  increase: 'Menge erhöhen',
+  each: 'Stk.',
+  empty: 'Ihr Warenkorb ist derzeit leer.',
+  emptyHint: 'Wählen Sie ein Set aus und schließen Sie Ihre Bestellung hier ab.',
+  terms: 'Ich akzeptiere die Kaufbedingungen',
+  payment: 'Sichere Zahlung über Stripe.',
+  guest: 'Sie benötigen kein Kundenkonto.',
+  closed: 'Wir nehmen derzeit keine Bestellungen an.',
+  noDelivery: 'Es sind derzeit keine Versandarten verfügbar.',
+  quoteError:
+    'Versandkosten konnten nicht geprüft werden. Prüfen Sie Ihre Angaben und versuchen Sie es erneut.',
+  deliveryUnavailable:
+    'Die Berechnung der Versandkosten ist vorübergehend nicht verfügbar. Bitte versuchen Sie es erneut.',
+  unavailable: 'Das Produkt oder die ausgewählte Menge ist derzeit nicht verfügbar.',
+  unknown: 'Preis nicht verfügbar',
+  secure: 'Zahlung',
+  review: 'Prüfen Sie Ihre Bestellung und wählen Sie eine Zahlungsart.',
+};
 // Optional storefront presentation. Business validation and replay identity stay in CommerceClient.
 function onePageForm({
   content,
@@ -614,7 +719,14 @@ function onePageForm({
     type: 'tel',
     maxlength: 32,
     autocomplete: 'tel',
-    placeholder: language === 'lt' ? 'Pvz., 860000000 arba +37060000000' : '+37060000000',
+    placeholder:
+      {
+        lt: 'Pvz., 860000000 arba +37060000000',
+        pl: '+48600123456',
+        lv: '+37120000000',
+        et: '+37251234567',
+        de: country === 'AT' ? '+436601234567' : '+4915112345678',
+      }[language] || '+37060000000',
   });
   const phoneError =
     {
@@ -622,6 +734,7 @@ function onePageForm({
       pl: 'Wpisz numer telefonu z kodem kraju, np. +48600123456.',
       lv: 'Ievadiet tālruņa numuru ar valsts kodu, piemēram, +37120000000.',
       et: 'Sisestage telefoninumber koos riigikoodiga, näiteks +37251234567.',
+      de: 'Geben Sie Ihre Telefonnummer mit Ländervorwahl ein.',
     }[language] || 'Enter a phone number with its country code.';
   const validatePhone = () => {
     const value = fields.phone.value.trim();
@@ -702,6 +815,15 @@ function onePageForm({
       choose: 'Valige pakiautomaat loendist.',
       selected: 'Valitud: ',
       more: 'Täpsustage linna või tänavat, kui teie pakiautomaati pole näha.',
+    },
+    de: {
+      search: 'Abholstation nach Ort oder Adresse suchen',
+      placeholder: 'Ort oder Straße',
+      empty:
+        'Keine Abholstation gefunden. Versuchen Sie es mit einem anderen Ort oder einer anderen Straße.',
+      choose: 'Wählen Sie eine Abholstation aus der Liste.',
+      selected: 'Ausgewählt: ',
+      more: 'Präzisieren Sie Ihre Suche, wenn Ihre Abholstation nicht angezeigt wird.',
     },
   }[language] || {
     search: 'Search parcel lockers by city or address',
@@ -933,6 +1055,7 @@ function onePageForm({
       pl: 'Nie udało się potwierdzić aktualnych warunków zakupu. Odśwież stronę lub skontaktuj się z nami.',
       lv: 'Neizdevās apstiprināt aktuālos pirkuma noteikumus. Atsvaidziniet lapu vai sazinieties ar mums.',
       et: 'Kehtivaid ostutingimusi ei õnnestunud kinnitada. Värskendage lehte või võtke meiega ühendust.',
+      de: 'Die aktuellen Kaufbedingungen konnten nicht geladen werden. Laden Sie die Seite neu oder kontaktieren Sie uns.',
     }[language] ||
       'The current purchase terms could not be confirmed. Refresh the page or contact us.',
   );
@@ -1852,7 +1975,11 @@ export async function mountCheckout(
     headingLevel = 1,
     title,
     productTitle = (product, language) =>
-      product.titles?.[{ lt: 'LT', pl: 'PL', lv: 'LV', et: 'EE' }[language]] || product.title,
+      product.titles?.[
+        language === 'de' && country === 'AT'
+          ? 'AT'
+          : { lt: 'LT', pl: 'PL', lv: 'LV', et: 'EE', de: 'DE' }[language]
+      ] || product.title,
     layout = 'classic',
     productsPlacement = 'details',
     paymentPlacement = 'details',

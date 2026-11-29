@@ -108,6 +108,8 @@ export function customerSnapshot(input, country, delivery) {
     PL: /^\d{2}-\d{3}$/,
     LV: /^(?:LV-)?\d{4}$/,
     EE: /^\d{5}$/,
+    DE: /^\d{5}$/,
+    AT: /^\d{4}$/,
   };
   requireValue(
     !patterns[country] || patterns[country].test(address.postalCode.trim()),
@@ -284,7 +286,8 @@ export function validateStore(store) {
         (checkout.paymentMethodConfiguration === undefined ||
           (typeof checkout.paymentMethodConfiguration === 'string' &&
             /^pmc_[A-Za-z0-9]{1,96}$/.test(checkout.paymentMethodConfiguration))) &&
-          (checkout.locale === undefined || ['lt', 'pl', 'lv', 'et'].includes(checkout.locale)),
+          (checkout.locale === undefined ||
+            ['lt', 'pl', 'lv', 'et', 'de'].includes(checkout.locale)),
         'invalid_market_checkout',
       );
     }

@@ -1,0 +1,21 @@
+{
+  "paths": [
+    "commerce-core/docs/STOREFRONT_CONTRACT_0_7.md",
+    "commerce-core/public/checkout-ui.mjs",
+    "commerce-core/src/buyer-delivery.mjs",
+    "commerce-core/src/validation.mjs",
+    "commerce-core/test/euro-market-fulfilment.test.mjs"
+  ],
+  "evidence": [
+    "New EUR markets lacked German checkout strings and distinct DE and AT postcode checks. For courier-to-locker quotes, the buyer-supplied postcode could disagree with the selected provider locker. Flat EUR tariffs used the provider label rather than the localized shop label."
+  ],
+  "category": "code",
+  "issue": "https://github.com/christianza1989/nisiniai-puslapiai-monetizavimui/issues/95",
+  "rollback": "Revert the isolated checkout and quotation source commit. Keep immutable order and carrier snapshots.",
+  "summary": "Localize EUR market checkout and bind carrier pricing to the selected parcel point",
+  "siteId": "memocasting",
+  "id": "upgrade-0ede1b9f-9d16-402a-b5c3-7da2ac82d513",
+  "branch": "codex/memo-four-market-fulfilment-20261129",
+  "baseSha": "41fdb44fd46c48fd539165e0bd022e4ba929fc7f",
+  "createdAt": "2026-11-29T16:20:09.921Z"
+}

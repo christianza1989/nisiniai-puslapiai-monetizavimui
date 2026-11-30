@@ -1,0 +1,21 @@
+{
+  "siteId": "core",
+  "summary": "Recognize the exact Lithuanian-to-ASCII recipient spelling returned for a previously verified Omniva booking on provider refresh.",
+  "category": "code",
+  "evidence": [
+    "Synthetic validation of original booking binding, changed name, address, terminal, phone and parcel facts in commerce-core/test/shipment-commands.test.mjs"
+  ],
+  "paths": [
+    "commerce-core/src/sendparcel-booking.mjs",
+    "commerce-core/src/shipment-commands.mjs",
+    "commerce-core/test/shipment-commands.test.mjs",
+    "commerce-core/docs/SENDPARCEL_V1_2026_10_14.md",
+    "WORKSTREAMS.md"
+  ],
+  "issue": "https://github.com/christianza1989/nisiniai-puslapiai-monetizavimui/issues/384",
+  "rollback": "Revert this scoped comparison and its two existing-ID call sites.",
+  "id": "upgrade-d1a3b307-c2b4-409e-b6f2-1cd27881820d",
+  "branch": "codex/mc-parcel-facts-20261130",
+  "baseSha": "25292e20219b735df7f04c5807dd4c100f98addc",
+  "createdAt": "2026-11-30T15:37:44.773Z"
+}

@@ -1,0 +1,19 @@
+{
+  "siteId": "core",
+  "summary": "Commerce stores can defer public order numbering to confirmed payment, preserving recovery references for abandoned checkouts.",
+  "category": "code",
+  "evidence": [
+    "commerce-core/test/paid-order-numbering.test.mjs"
+  ],
+  "paths": [
+    "commerce-core/migrations/0032_paid_order_numbering.sql",
+    "commerce-core/test/paid-order-numbering.test.mjs",
+    "commerce-core/docs/REVIEWS.md"
+  ],
+  "issue": "https://github.com/christianza1989/nisiniai-puslapiai-monetizavimui/issues/382",
+  "rollback": "Before activation, leave the store out of the opt-in table. Preserve any issued numbers, historical reservations and high-water counter on rollback.",
+  "id": "upgrade-dd22b24f-6b47-4b55-bfeb-54c910acfe25",
+  "branch": "codex/memocasting-paid-order-numbers-20261130",
+  "baseSha": "25292e20219b735df7f04c5807dd4c100f98addc",
+  "createdAt": "2026-11-30T12:58:03.478Z"
+}

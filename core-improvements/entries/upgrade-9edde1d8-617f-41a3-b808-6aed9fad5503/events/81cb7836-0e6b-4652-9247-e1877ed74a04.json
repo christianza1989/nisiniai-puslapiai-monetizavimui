@@ -1,0 +1,14 @@
+{
+  "status": "local-verified",
+  "note": "The supplier supplied a valid event with no recorded location. The targeted case and negative fixtures pass, and the read-only response parses without filling in any location.",
+  "checks": [
+    {
+      "command": "cd commerce-core && node --test --test-concurrency=4 test/*.test.mjs",
+      "result": "PASS",
+      "evidence": "289 tests passed including literal empty location, invalid date, invalid types and missing event rejection."
+    }
+  ],
+  "eventId": "81cb7836-0e6b-4652-9247-e1877ed74a04",
+  "sequence": 2,
+  "at": "2026-11-30T15:45:17.094Z"
+}

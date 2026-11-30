@@ -82,3 +82,5 @@ Tikras testinės aplinkos Omniva užsakymas iš savininko pasirinkto Salininkų 
 
 Konkrečios parduotuvės senderMode/dispatchLockers konfigūracija išlaiko siuntėjo paštomatą užsakymo snapshot. Pirkėjo įrašytas adresas negali pakeisti serveryje pasirinkto terminalo. Keli atskiri rinkiniai nepaverčiami viena numanoma dėže: paštomato kainų užklausa atmetama prieš kreipiantis į tiekėją, pirkėjui lieka kurjeris. Paštomato planui ir registravimui paliekama užsakyme pasirinkta paslauga bei originalūs siuntėjo/gavėjo kodai. Laukiant mokėjimo ar po jo config pakeitimas neperrašo istorinio užsakymo.
 LT „Omniva“ paštomato siuntos `infos` atsakyme gavėjo vardas ir pavardė gali būti pateikti be lietuviškų diakritinių ženklų. Tokia rašyba priimama tik sutikrinant jau susietą tiekėjo siuntos numerį. Pirmą kartą registruojant ar susiejant siuntą vardas tikrinamas tiksliai. Telefono numerio, paštomato, adreso ir pakuotės patikros lieka privalomos.
+
+Tiekėjas gali grąžinti sekimo įvykį su data, aprašymu ir tuščia vietos eilute. Tokiu atveju išsaugoma tiekėjo data ir tekstas, o vieta lieka tuščia.

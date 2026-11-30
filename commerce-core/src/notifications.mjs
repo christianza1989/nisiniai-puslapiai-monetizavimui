@@ -49,25 +49,75 @@ const escapeHtml = (value) =>
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
+const reviewCopy = {
+  lt: {
+    invitationTitle: 'Kaip pavyko sukurti savo prisiminimą?',
+    invitationSubject: 'Kaip jums sekėsi? Pasidalykite savo pirkimo patirtimi',
+    invitationBody:
+      'Dėkojame, kad pasirinkote mus. Pasidalykite savo patirtimi: kas patiko ir ką galėtume patobulinti? Jei norite, pridėkite nuotraukų. Vertiname kiekvieną sąžiningą įvertinimą.',
+    accessTitle: 'Jūsų atsiliepimo nuoroda',
+    accessBody:
+      'Gavome jūsų prašymą palikti atsiliepimą. Ši privati nuoroda jau susieta su jūsų pirkiniu. Jei nuorodos neprašėte, laišką galite ignoruoti.',
+    shop: 'Parduotuvė',
+    order: 'Užsakymas',
+    action: 'Palikti atsiliepimą',
+    help: 'Pagalba',
+    validity: 'Nuoroda galioja 90 dienų. Atsiliepimas bus peržiūrėtas prieš paskelbiant.',
+    details:
+      'Nuoroda galioja 90 dienų. Atsiliepimą peržiūrėsime prieš paskelbdami. Nuotraukas pridėti neprivaloma.',
+    questions: 'Klausimų? Atsakykite į šį laišką.',
+    stop: 'Atsisakyti kvietimų',
+    stopLink: 'Atsisakyti kvietimų palikti atsiliepimą',
+    stopNote: 'Tai nepakeis užsakymo pranešimų.',
+  },
+  pl: {
+    invitationTitle: 'Jak oceniasz swój zakup?',
+    invitationSubject: 'Podziel się opinią o zakupie',
+    invitationBody:
+      'Dziękujemy za zakupy. Co Ci się podobało, a co możemy poprawić? Zachęcamy do podzielenia się wrażeniami. Jeśli chcesz, możesz też dołączyć zdjęcia.',
+    accessTitle: 'Twój link do wystawienia opinii',
+    accessBody:
+      'W odpowiedzi na Twoją prośbę przesyłamy prywatny link do wystawienia opinii o zakupie. Jeśli ta prośba nie pochodzi od Ciebie, możesz zignorować tę wiadomość.',
+    shop: 'Sklep',
+    order: 'Zamówienie',
+    action: 'Wystaw opinię',
+    help: 'Kontakt',
+    validity: 'Link jest ważny przez 90 dni. Przed publikacją zapoznamy się z Twoją opinią.',
+    details:
+      'Link jest ważny przez 90 dni. Przed publikacją zapoznamy się z Twoją opinią. Dodanie zdjęć jest dobrowolne.',
+    questions: 'Masz pytanie? Odpowiedz na tę wiadomość.',
+    stop: 'Zrezygnuj z zaproszeń',
+    stopLink: 'Zrezygnuj z zaproszeń do wystawienia opinii',
+    stopNote: 'Nadal będziesz otrzymywać wiadomości dotyczące zamówienia.',
+  },
+};
 export function reviewMessage(payload, policy) {
+  const language = payload.language === 'pl' ? 'pl' : 'lt';
+  const t = reviewCopy[language];
   requireValue(
     email(payload.recipient) &&
       email(policy.from) &&
       typeof payload.orderNumber === 'string' &&
       /^[a-zA-Z0-9]{1,40}$/.test(payload.orderNumber) &&
-      /^https:\/\/[a-z0-9.-]+\/atsiliepimas#token=rv1_[a-f0-9]{64}$/.test(
+      (/^https:\/\/[a-z0-9.-]+\/atsiliepimas#token=rv1_[a-f0-9]{64}$/.test(
         payload.reviewUrl || '',
-      ) &&
+      ) ||
+        (language === 'pl' &&
+          /^https:\/\/[a-z0-9.-]+\/napisz-opinie#token=rv1_[a-f0-9]{64}$/.test(
+            payload.reviewUrl || '',
+          ))) &&
       payload.stopUrl === payload.reviewUrl.replace('#token=', '#stop='),
     'notification_message_invalid',
   );
   const id = 'commerce-' + payload.eventId.replaceAll('_', '-');
   requireValue(/^[a-zA-Z0-9-]{1,220}$/.test(id), 'notification_message_invalid');
   const invitation = payload.kind === 'ReviewInvitation';
-  const title = invitation ? 'Kaip pavyko sukurti savo prisiminimą?' : 'Jūsų atsiliepimo nuoroda';
-  const body = invitation
-    ? 'Dėkojame, kad pasirinkote mus. Pasidalykite savo patirtimi: kas patiko ir ką galėtume patobulinti? Jei norite, pridėkite nuotraukų. Vertiname kiekvieną sąžiningą įvertinimą.'
-    : 'Gavome jūsų prašymą palikti atsiliepimą. Ši privati nuoroda jau susieta su jūsų pirkiniu. Jei nuorodos neprašėte, laišką galite ignoruoti.';
+  const title = invitation ? t.invitationTitle : t.accessTitle;
+  const body = invitation ? t.invitationBody : t.accessBody;
+  const formNotice =
+    language === 'pl' && new URL(payload.reviewUrl).pathname === '/atsiliepimas'
+      ? 'Formularz otworzy się w języku litewskim. '
+      : '';
   return {
     schemaVersion: 1,
     environment: payload.environment,
@@ -77,19 +127,17 @@ export function reviewMessage(payload, policy) {
     from: policy.from,
     to: payload.recipient,
     replyTo: policy.from,
-    subject: invitation
-      ? 'Kaip jums sekėsi? Pasidalykite savo pirkimo patirtimi'
-      : 'Jūsų atsiliepimo nuoroda',
+    subject: invitation ? t.invitationSubject : t.accessTitle,
     text: [
       title,
       body,
-      'Užsakymas: ' + payload.orderNumber,
-      'Palikti atsiliepimą: ' + payload.reviewUrl,
-      'Nuoroda galioja 90 dienų. Atsiliepimas bus peržiūrėtas prieš paskelbiant.',
-      'Atsisakyti kvietimų: ' + payload.stopUrl,
-      'Pagalba: ' + policy.from,
+      t.order + ': ' + payload.orderNumber,
+      t.action + ': ' + payload.reviewUrl,
+      formNotice + t.validity,
+      t.stop + ': ' + payload.stopUrl,
+      t.help + ': ' + policy.from,
     ].join('\n\n'),
-    html: `<!doctype html><html lang="lt"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;background:#f8f6f3;color:#292625;font:16px/1.6 Arial,sans-serif"><div style="max-width:560px;margin:24px auto;background:#fff;padding:32px 24px"><p style="font-size:22px">${escapeHtml(payload.legalName || 'Parduotuvė')}</p><h1 style="font-size:26px;line-height:1.3">${title}</h1><p>${body}</p><p>Užsakymas <strong>${escapeHtml(payload.orderNumber)}</strong></p><p style="margin:28px 0"><a href="${escapeHtml(payload.reviewUrl)}" style="display:inline-block;padding:14px 22px;background:#292625;color:#fff;text-decoration:none;border-radius:6px">Palikti atsiliepimą</a></p><p>Nuoroda galioja 90 dienų. Atsiliepimą peržiūrėsime prieš paskelbdami. Nuotraukas pridėti neprivaloma.</p><p>Klausimų? Atsakykite į šį laišką.</p><p style="font-size:13px;border-top:1px solid #e5ddd8;padding-top:20px"><a href="${escapeHtml(payload.stopUrl)}">Atsisakyti kvietimų palikti atsiliepimą</a>. Tai nepakeis užsakymo pranešimų.</p></div></body></html>`,
+    html: `<!doctype html><html lang="${language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;background:#f8f6f3;color:#292625;font:16px/1.6 Arial,sans-serif"><div style="max-width:560px;margin:24px auto;background:#fff;padding:32px 24px"><p style="font-size:22px">${escapeHtml(payload.legalName || t.shop)}</p><h1 style="font-size:26px;line-height:1.3">${title}</h1><p>${body}</p><p>${t.order} <strong>${escapeHtml(payload.orderNumber)}</strong></p><p style="margin:28px 0"><a href="${escapeHtml(payload.reviewUrl)}" style="display:inline-block;padding:14px 22px;background:#292625;color:#fff;text-decoration:none;border-radius:6px">${t.action}</a></p><p>${formNotice}${t.details}</p><p>${t.questions}</p><p style="font-size:13px;border-top:1px solid #e5ddd8;padding-top:20px"><a href="${escapeHtml(payload.stopUrl)}">${t.stopLink}</a>. ${t.stopNote}</p></div></body></html>`,
   };
 }
 export function paymentReminderMessage(payload, policy) {
@@ -205,6 +253,20 @@ export class CustomerNotifications {
     this.reminderCheck = reminderCheck;
     this.reviewCheck = reviewCheck;
   }
+  async compose(row, policy) {
+    const payload = JSON.parse(row.payload_json);
+    // Older unrendered review events recorded Lithuanian for every country.
+    // An existing command keeps its original body and links.
+    if (['ReviewInvitation', 'ReviewAccess'].includes(row.kind) && payload.language !== 'pl') {
+      const order = await this.s.one(
+        "SELECT json_extract(snapshot_json,'$.country') AS country FROM orders WHERE store_id=? AND id=?",
+        row.store_id,
+        row.order_id,
+      );
+      if (order?.country === 'PL') payload.language = 'pl';
+    }
+    return notificationMessage(payload, policy);
+  }
   async preview(store, env, eventId) {
     const config = await this.s.store(store, env);
     const row = await this.s.one(
@@ -222,7 +284,7 @@ export class CustomerNotifications {
       state: row.state,
       message: saved
         ? JSON.parse(saved.message_json)
-        : notificationMessage(JSON.parse(row.payload_json), {
+        : await this.compose(row, {
             from: config.notificationPolicy?.from || 'info@pinet.lt',
           }),
     };
@@ -293,7 +355,7 @@ export class CustomerNotifications {
       eventId,
     );
     if (!command) {
-      const message = notificationMessage(JSON.parse(row.payload_json), policy);
+      const message = await this.compose(row, policy);
       await this.s
         .stmt(
           'INSERT OR IGNORE INTO notification_commands VALUES(?,?,?,?,?,?)',

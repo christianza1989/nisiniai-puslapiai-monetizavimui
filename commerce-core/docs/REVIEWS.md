@@ -1,5 +1,7 @@
 # Verified photo reviews
 
+Review access and invitation emails follow the saved order country. Orders for Poland get a Polish subject, text, buttons and HTML language. The default destination remains the verified store-wide review form. After the Polish form, opt-out and market-scoped submissions have passed acceptance, operators can set the PL market's optional `reviewFormUrl` to an admitted HTTPS store host with the exact path `/napisz-opinie`. Until then, leave it unset. An already composed message keeps its immutable contents and original capability links on retries.
+
 Migration0030 adds reviews, private photo grants, settings and an opt-in order-number counter. It never renumbers historical orders or financial documents. Configure `lastOrderNumber` once through the store-scoped settings operation; the next newly inserted order gets the next number in the same D1 transaction. Other stores retain their prior UUID display until explicitly configured.
 
 Public routes:

@@ -1,0 +1,14 @@
+{
+  "checks": [
+    {
+      "command": "node --test test/polish-notifications.test.mjs test/notifications.test.mjs test/reviews.test.mjs test/payment-recovery.test.mjs",
+      "result": "PASS",
+      "evidence": "27/27 in the isolated current commerce candidate. Both plain text and HTML of both kinds were checked for presence on the fallback and absence on the Polish form. Original fallback-specific regression reproduced first."
+    }
+  ],
+  "note": "Polish access and invitation bodies now identify the Lithuanian form language only for the existing verified Lithuanian fallback.",
+  "status": "local-verified",
+  "eventId": "ca67b982-34c1-4135-a8ae-6c7e6beff9e2",
+  "sequence": 3,
+  "at": "2026-11-30T21:04:09.488Z"
+}

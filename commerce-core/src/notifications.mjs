@@ -114,6 +114,10 @@ export function reviewMessage(payload, policy) {
   const invitation = payload.kind === 'ReviewInvitation';
   const title = invitation ? t.invitationTitle : t.accessTitle;
   const body = invitation ? t.invitationBody : t.accessBody;
+  const formNotice =
+    language === 'pl' && new URL(payload.reviewUrl).pathname === '/atsiliepimas'
+      ? 'Formularz otworzy się w języku litewskim. '
+      : '';
   return {
     schemaVersion: 1,
     environment: payload.environment,
@@ -129,11 +133,11 @@ export function reviewMessage(payload, policy) {
       body,
       t.order + ': ' + payload.orderNumber,
       t.action + ': ' + payload.reviewUrl,
-      t.validity,
+      formNotice + t.validity,
       t.stop + ': ' + payload.stopUrl,
       t.help + ': ' + policy.from,
     ].join('\n\n'),
-    html: `<!doctype html><html lang="${language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;background:#f8f6f3;color:#292625;font:16px/1.6 Arial,sans-serif"><div style="max-width:560px;margin:24px auto;background:#fff;padding:32px 24px"><p style="font-size:22px">${escapeHtml(payload.legalName || t.shop)}</p><h1 style="font-size:26px;line-height:1.3">${title}</h1><p>${body}</p><p>${t.order} <strong>${escapeHtml(payload.orderNumber)}</strong></p><p style="margin:28px 0"><a href="${escapeHtml(payload.reviewUrl)}" style="display:inline-block;padding:14px 22px;background:#292625;color:#fff;text-decoration:none;border-radius:6px">${t.action}</a></p><p>${t.details}</p><p>${t.questions}</p><p style="font-size:13px;border-top:1px solid #e5ddd8;padding-top:20px"><a href="${escapeHtml(payload.stopUrl)}">${t.stopLink}</a>. ${t.stopNote}</p></div></body></html>`,
+    html: `<!doctype html><html lang="${language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;background:#f8f6f3;color:#292625;font:16px/1.6 Arial,sans-serif"><div style="max-width:560px;margin:24px auto;background:#fff;padding:32px 24px"><p style="font-size:22px">${escapeHtml(payload.legalName || t.shop)}</p><h1 style="font-size:26px;line-height:1.3">${title}</h1><p>${body}</p><p>${t.order} <strong>${escapeHtml(payload.orderNumber)}</strong></p><p style="margin:28px 0"><a href="${escapeHtml(payload.reviewUrl)}" style="display:inline-block;padding:14px 22px;background:#292625;color:#fff;text-decoration:none;border-radius:6px">${t.action}</a></p><p>${formNotice}${t.details}</p><p>${t.questions}</p><p style="font-size:13px;border-top:1px solid #e5ddd8;padding-top:20px"><a href="${escapeHtml(payload.stopUrl)}">${t.stopLink}</a>. ${t.stopNote}</p></div></body></html>`,
   };
 }
 export function paymentReminderMessage(payload, policy) {

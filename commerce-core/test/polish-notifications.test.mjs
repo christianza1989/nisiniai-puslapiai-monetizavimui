@@ -100,6 +100,9 @@ for (const form of [undefined, 'https://sklep.example/napisz-opinie']) {
         assert.match(message.subject, /opini/i);
         assert.match(message.text, /Wystaw opinię/);
         assert.match(message.html, /Zrezygnuj z zaproszeń/);
+        const languageNotice = 'Formularz otworzy się w języku litewskim.';
+        assert.equal(message.text.includes(languageNotice), !form);
+        assert.equal(message.html.includes(languageNotice), !form);
         assert.doesNotMatch(message.text + message.html, /Užsakymas|Atsisakyti|Pagalba|Parduotuvė/);
       }
     },

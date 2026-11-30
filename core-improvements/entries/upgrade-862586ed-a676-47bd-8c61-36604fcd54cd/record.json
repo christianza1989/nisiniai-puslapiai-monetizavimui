@@ -1,0 +1,18 @@
+{
+  "issue": "https://github.com/christianza1989/niche-public-core/issues/109",
+  "summary": "Pagrindinio puslapio sekcijų stebėjimas turi priimti tik nuorodas į to paties puslapio fragmentus",
+  "siteId": "memocasting",
+  "evidence": [
+    "https://github.com/christianza1989/niche-public-core/issues/109",
+    "https://github.com/christianza1989/niche-public-core/commit/a3a546ea7b3b26af8a10833f2c99bb521fd28d97"
+  ],
+  "paths": [
+    "lib/memocasting-homepage-motion.mjs"
+  ],
+  "category": "code",
+  "rollback": "Atšaukti tik viešo rendererio PR pakeitimus ir atkurti ankstesnę Worker versiją, jei reikia.",
+  "id": "upgrade-862586ed-a676-47bd-8c61-36604fcd54cd",
+  "branch": "codex/memo-dock-core-journal-20261130",
+  "baseSha": "25292e20219b735df7f04c5807dd4c100f98addc",
+  "createdAt": "2026-11-30T08:22:02.111Z"
+}

@@ -1,0 +1,14 @@
+{
+  "note": "Gyvas naršyklės žurnalas parodė, kad /prezenty perduodamas querySelector. Pataisius šį kelią, vietinė regresija praleidžia puslapio nuorodą, išlaiko skyriaus nuorodą ir saugiai apdoroja specialius simbolius ID.",
+  "checks": [
+    {
+      "result": "PASS",
+      "evidence": "Viešo rendererio commit a3a546ea7b3b26af8a10833f2c99bb521fd28d97. Vienas regresinis testas praėjo.",
+      "command": "node --test lib/memocasting-homepage-motion.test.mjs"
+    }
+  ],
+  "status": "local-verified",
+  "eventId": "f4e477c1-91bf-41eb-b3ce-9e837729fb5a",
+  "sequence": 2,
+  "at": "2026-11-30T08:22:03.461Z"
+}

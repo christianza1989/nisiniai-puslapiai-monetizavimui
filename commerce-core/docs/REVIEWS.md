@@ -2,6 +2,8 @@
 
 Migration0030 adds reviews, private photo grants, settings and an opt-in order-number counter. It never renumbers historical orders or financial documents. Configure `lastOrderNumber` once through the store-scoped settings operation; the next newly inserted order gets the next number in the same D1 transaction. Other stores retain their prior UUID display until explicitly configured.
 
+With migration 0032 a store with a counter can opt in to payment-time numbering by inserting its store ID into `paid_order_numbering`. Pending and failed attempts use their existing checkout reference. The first confirmed payment assigns the permanent number in the payment transaction. A retry or refund keeps that number. Activation reserves previously issued numbers for their original attempts and fills gaps in old paid records that had only a checkout reference. Each store controls its own sequence.
+
 Public routes:
 
 - `GET /api/reviews?sku=couple&page=1`: published projections, twenty per page; exact published statistics by SKU. No emails, order IDs, grant hashes or import provenance.

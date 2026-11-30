@@ -262,6 +262,18 @@ export function validateStore(store) {
     'duplicate_market',
   );
   requireValue(
+    store.markets.every(
+      (market) =>
+        market.reviewFormUrl === undefined ||
+        (market.country === 'PL' &&
+          store.hosts.some(
+            (host) =>
+              !host.includes(':') && market.reviewFormUrl === 'https://' + host + '/napisz-opinie',
+          )),
+    ),
+    'invalid_review_form',
+  );
+  requireValue(
     typeof store.legalSnapshot?.name === 'string' && store.legalSnapshot.name.length > 0,
     'legal_snapshot_missing',
   );

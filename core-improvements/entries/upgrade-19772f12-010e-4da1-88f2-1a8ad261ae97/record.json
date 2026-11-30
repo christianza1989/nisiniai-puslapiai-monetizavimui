@@ -1,0 +1,21 @@
+{
+  "siteId": "commerce-core",
+  "category": "code",
+  "summary": "Polish orders received Lithuanian review invitations and access links because review jobs ignored order country.",
+  "evidence": [
+    "At core 25292e2, the Polish outbox fixtures returned lt for review jobs; four of five targeted localization checks failed before this change."
+  ],
+  "rollback": "Revert the scoped branch change. The optional market review form can stay unset; old immutable messages are not migrated.",
+  "issue": "https://github.com/christianza1989/nisiniai-puslapiai-monetizavimui/issues/386",
+  "paths": [
+    "commerce-core/src/reviews.mjs",
+    "commerce-core/src/notifications.mjs",
+    "commerce-core/src/validation.mjs",
+    "commerce-core/test/polish-notifications.test.mjs",
+    "commerce-core/docs/REVIEWS.md"
+  ],
+  "id": "upgrade-19772f12-010e-4da1-88f2-1a8ad261ae97",
+  "branch": "codex/mc-pl-buyer-mail-20261130",
+  "baseSha": "25292e20219b735df7f04c5807dd4c100f98addc",
+  "createdAt": "2026-11-30T20:55:19.140Z"
+}

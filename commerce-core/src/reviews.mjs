@@ -236,6 +236,12 @@ export class ProductReviews {
       'review_mail_unavailable',
       503,
     );
+    const language = o.snapshot.country === 'PL' ? 'pl' : 'lt';
+    let formUrl = settings.origin + '/atsiliepimas';
+    if (language === 'pl') {
+      const config = await this.s.store(store, env);
+      formUrl = config.markets.find((market) => market.country === 'PL')?.reviewFormUrl || formUrl;
+    }
     const payload = {
       version: 1,
       storeId: store,
@@ -246,9 +252,9 @@ export class ProductReviews {
       eventId,
       kind,
       recipient: o.snapshot.customer.email,
-      language: 'lt',
-      reviewUrl: settings.origin + '/atsiliepimas#token=' + grant.token,
-      stopUrl: settings.origin + '/atsiliepimas#stop=' + grant.token,
+      language,
+      reviewUrl: formUrl + '#token=' + grant.token,
+      stopUrl: formUrl + '#stop=' + grant.token,
       grantId: grant.id,
     };
     await this.s

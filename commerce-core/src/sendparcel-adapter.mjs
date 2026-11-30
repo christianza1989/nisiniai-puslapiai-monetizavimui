@@ -355,8 +355,11 @@ export class SendparcelAdapter {
       502,
     );
     return row.info.map((event) => {
+      // A carrier event can precede a physical scan and carry an empty location.
       requireValue(
-        validDate(event.date) && shortText(event.event, 500) && shortText(event.location, 200),
+        validDate(event.date) &&
+          shortText(event.event, 500) &&
+          (event.location === '' || shortText(event.location, 200)),
         'carrier_tracking_invalid',
         502,
       );

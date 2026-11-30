@@ -9,12 +9,14 @@ const text = (value) =>
 // Actual v1 infos transliterates LT street accents after create echoed them.
 // Normalize only those letters; building/apartment digits and all other fields
 // stay exact, and original inputs/provider responses remain unchanged.
-const ltStreetLetters = Object.fromEntries(
+const ltLetters = Object.fromEntries(
   [...'ąčęėįšųūžĄČĘĖĮŠŲŪŽ'].map((letter, i) => [letter, 'aceeisuuzACEEISUUZ'[i]]),
 );
+const withoutLtAccents = (value) =>
+  value.replace(/[ąčęėįšųūžĄČĘĖĮŠŲŪŽ]/g, (letter) => ltLetters[letter]);
 const comparableStreet = (address) =>
   address.country === 'LT' && typeof address.line1 === 'string'
-    ? address.line1.replace(/[ąčęėįšųūžĄČĘĖĮŠŲŪŽ]/g, (letter) => ltStreetLetters[letter])
+    ? withoutLtAccents(address.line1)
     : address.line1;
 const trackingCandidates = (values, count) =>
   Array.isArray(values) &&
@@ -249,7 +251,7 @@ export class SendparcelBookingAdapter extends SendparcelAdapter {
   async bookingInformation(id) {
     return this.fact(await this.information(id));
   }
-  verifyBooking(payload, fact) {
+  verifyBooking(payload, fact, boundProviderId) {
     const comparable = (a) => ({
       name: a.name,
       country: a.country,
@@ -279,6 +281,19 @@ export class SendparcelBookingAdapter extends SendparcelAdapter {
           }
           if (field === 'address2')
             recipient = { ...recipient, line2: recipient.locker.providerId };
+        }
+        // LT Omniva's later infos may transliterate the recipient name.
+        // Accept only the exact one-way spelling on the already matched booking.
+        if (
+          original === payload.recipient &&
+          original.country === 'LT' &&
+          original.locker?.courier === 'omniva' &&
+          typeof boundProviderId === 'string' &&
+          boundProviderId === fact.id &&
+          typeof original.name === 'string' &&
+          actual.name === withoutLtAccents(original.name)
+        ) {
+          recipient = { ...recipient, name: actual.name };
         }
         return canonical(comparable(recipient)) === canonical(comparable(actual));
       };

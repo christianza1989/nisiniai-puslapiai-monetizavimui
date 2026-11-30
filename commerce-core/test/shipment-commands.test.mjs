@@ -841,6 +841,34 @@ test('Omniva later infos may omit terminalid only when the exact terminal zip an
     parcels: p.parcels,
   };
   assert.equal(a.verifyBooking(p, fact), true);
+  const original = { ...p, recipient: { ...recipient, name: 'Živilė Šalčiūtė' } };
+  const infos = { ...fact, id: '491', recipient: { ...fact.recipient, name: 'Zivile Salciute' } };
+  assert.equal(a.verifyBooking(original, infos, '491'), true);
+  for (const unbound of [undefined, null, '490'])
+    assert.equal(a.verifyBooking(original, infos, unbound), false);
+  for (const change of [
+    { name: 'Živilé Salciute' },
+    { name: 'Zivile Salčiutė' },
+    { name: 'ZIVILE SALCIUTE' },
+    { name: 'Zivile Salciute B' },
+    { phone: '+37060000002' },
+    { postalCode: '77775' },
+    { line1: 'Gabijos g. 38' },
+  ]) {
+    assert.equal(
+      a.verifyBooking(original, { ...infos, recipient: { ...infos.recipient, ...change } }, '491'),
+      false,
+    );
+  }
+  assert.equal(a.verifyBooking(original, { ...infos, parcels: [] }, '491'), false);
+  assert.equal(
+    a.verifyBooking(
+      { ...original, recipient: { ...original.recipient, locker: null } },
+      infos,
+      '491',
+    ),
+    false,
+  );
   for (const change of [
     { postalCode: '77777' },
     { terminalId: '77777' },

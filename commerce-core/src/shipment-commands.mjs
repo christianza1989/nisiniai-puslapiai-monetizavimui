@@ -241,7 +241,7 @@ export class ShipmentCommands {
   }
   async finish(command, fact, adapter, actor, lease) {
     requireValue(
-      await adapter.verifyBooking(command.payload, fact),
+      await adapter.verifyBooking(command.payload, fact, command.provider_id),
       'shipment_facts_mismatch',
       409,
     );
@@ -638,7 +638,8 @@ export class ShipmentCommands {
       // count cannot prove what number is printed on which label/page.
       const fact = await adapter.bookingInformation(command.provider_id);
       requireValue(
-        fact.id === command.provider_id && (await adapter.verifyBooking(command.payload, fact)),
+        fact.id === command.provider_id &&
+          (await adapter.verifyBooking(command.payload, fact, command.provider_id)),
         'shipment_facts_mismatch',
         409,
       );

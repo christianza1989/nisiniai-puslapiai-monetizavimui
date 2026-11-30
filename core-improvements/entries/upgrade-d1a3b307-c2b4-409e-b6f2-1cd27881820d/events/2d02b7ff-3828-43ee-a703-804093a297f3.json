@@ -1,0 +1,14 @@
+{
+  "status": "local-verified",
+  "note": "The original failure was reproduced by read-only comparison. The candidate accepts the captured response only with the previously bound ID. Canonical commerce tests use the commerce-core working directory for esbuild.",
+  "checks": [
+    {
+      "command": "cd commerce-core && node --test --test-concurrency=4 test/*.test.mjs",
+      "result": "PASS",
+      "evidence": "288 checks passed, including the bound name and strict mismatch cases."
+    }
+  ],
+  "eventId": "2d02b7ff-3828-43ee-a703-804093a297f3",
+  "sequence": 2,
+  "at": "2026-11-30T15:38:43.901Z"
+}

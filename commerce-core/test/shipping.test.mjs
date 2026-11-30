@@ -363,6 +363,21 @@ test('SP documents are private PDF bytes, tracking retains unknown timezone and 
     });
   await assert.rejects(adapter.tracking('123'), /carrier_tracking_invalid/);
 });
+test('SP keeps a dated tracking event with an explicitly empty location', async () => {
+  const event = { date: '2026-10-12 12:00:00', event: 'Shipment data received', location: '' };
+  const route = { from: 'Vilnius, Lithuania', to: 'Kaunas, Lithuania' };
+  const { adapter } = connector(() => ({ ...route, info: [event] }));
+  assert.deepEqual(await adapter.tracking('123'), [
+    { providerDate: event.date, text: event.event, location: '', timezone: null },
+  ]);
+  for (const change of [
+    { location: undefined }, { location: null }, { location: 0 }, { location: 'a'.repeat(201) },
+    { location: 'line\nbreak' }, { date: '2026-02-30 12:00:00' }, { event: '' },
+  ]) {
+    adapter.fetch = async () => Response.json({ ...route, info: [{ ...event, ...change }] });
+    await assert.rejects(adapter.tracking('123'), /carrier_tracking_invalid/);
+  }
+});
 test('SP route-only no-scan tracking is empty history while errors and malformed bodies remain invalid', async () => {
   const { adapter } = connector(() => ({ from: 'Vilnius, Lithuania', to: 'Kaunas, Lithuania' }));
   assert.deepEqual(await adapter.tracking('123'), []);

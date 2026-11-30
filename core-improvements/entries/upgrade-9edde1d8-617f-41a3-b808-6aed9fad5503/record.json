@@ -1,0 +1,20 @@
+{
+  "siteId": "core",
+  "summary": "Accept a valid Sendparcel dated tracking event with a literal empty location on a newly booked shipment.",
+  "category": "code",
+  "evidence": [
+    "Read-only carrier tracking returned a dated event containing text and a literal empty location. The existing parser raised carrier_tracking_invalid after the authentic label had been saved."
+  ],
+  "paths": [
+    "commerce-core/src/sendparcel-adapter.mjs",
+    "commerce-core/test/shipping.test.mjs",
+    "commerce-core/docs/SENDPARCEL_V1_2026_10_14.md",
+    "WORKSTREAMS.md"
+  ],
+  "issue": "https://github.com/christianza1989/nisiniai-puslapiai-monetizavimui/issues/384",
+  "rollback": "Revert the empty location case and its regression coverage.",
+  "id": "upgrade-9edde1d8-617f-41a3-b808-6aed9fad5503",
+  "branch": "codex/mc-parcel-facts-20261130",
+  "baseSha": "9ba1ea4ee923fb5ca5d49e8a54896f81261be48d",
+  "createdAt": "2026-11-30T15:43:37.019Z"
+}

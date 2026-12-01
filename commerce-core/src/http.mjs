@@ -20,6 +20,7 @@ import { PaymentDisputes } from './disputes.mjs';
 import { FinishedStock } from './finished-stock.mjs';
 import { CommerceAnalytics } from './analytics.mjs';
 import { PaymentRecovery } from './payment-recovery.mjs';
+import { reviewMarketScope } from './review-market.mjs';
 import { ProductReviews } from './reviews.mjs';
 import { prepareReviewImport, importReviews } from './review-import.mjs';
 const json = (value, status = 200) =>
@@ -289,25 +290,35 @@ export function createHandler({
             'x-content-type-options': 'nosniff',
           },
         });
-      if (path.startsWith('/api/reviews/') && request.method === 'POST') {
-        if (path === '/api/reviews/photos') {
+      const reviewWrite = /^\/api\/reviews\/(?:(pl)\/)?(request|access|photos|submit|stop)$/.exec(
+        path,
+      );
+      if (reviewWrite && request.method === 'POST') {
+        const scope = await reviewMarketScope(
+          service,
+          store,
+          url.origin,
+          reviewWrite[1]?.toUpperCase(),
+        );
+        const action = reviewWrite[2];
+        if (action === 'photos') {
           const raw = JSON.parse(await boundedBody(request, 1450000));
           requireValue(
             typeof raw.bytes === 'string' && /^[a-zA-Z0-9+/]*={0,2}$/.test(raw.bytes),
             'invalid_review_photo',
           );
           const bytes = Uint8Array.from(atob(raw.bytes), (c) => c.charCodeAt(0));
-          return json(await reviews.upload(store.id, environment, raw.token, bytes), 201);
+          return json(await reviews.upload(store.id, environment, raw.token, bytes, scope), 201);
         }
         const input = await read();
-        if (path === '/api/reviews/request')
-          return json(await reviews.requestLink(store.id, environment, input));
-        if (path === '/api/reviews/access')
-          return json(await reviews.access(store.id, environment, input.token));
-        if (path === '/api/reviews/submit')
-          return json(await reviews.submit(store.id, environment, input), 201);
-        if (path === '/api/reviews/stop')
-          return json(await reviews.stop(store.id, environment, input.token));
+        if (action === 'request')
+          return json(await reviews.requestLink(store.id, environment, input, scope));
+        if (action === 'access')
+          return json(await reviews.access(store.id, environment, input.token, scope));
+        if (action === 'submit')
+          return json(await reviews.submit(store.id, environment, input, scope), 201);
+        if (action === 'stop')
+          return json(await reviews.stop(store.id, environment, input.token, scope));
       }
       if (request.method === 'GET' && path === '/api/markets')
         return json(await operations.markets(store.id, environment));

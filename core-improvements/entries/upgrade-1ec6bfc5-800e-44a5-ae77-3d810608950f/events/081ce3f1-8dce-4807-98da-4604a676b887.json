@@ -1,0 +1,19 @@
+{
+  "status": "local-verified",
+  "note": "Shared policy is opt-in via a dedicated regional review form. Native storefront configuration and deployment are separate.",
+  "checks": [
+    {
+      "command": "node --test test/review-market.test.mjs test/reviews-worker.test.mjs test/reviews.test.mjs test/polish-notifications.test.mjs",
+      "result": "PASS",
+      "evidence": "22/22 localized and legacy review checks under Node 24, including an independently registered default-form market, paid-order-only eligibility, neutral responses, token reuse and expiration, R2 moderation and old stock rules."
+    },
+    {
+      "command": "node --test test/*.test.mjs",
+      "result": "PASS",
+      "evidence": "297/297 isolated commerce-core tests on branch based on prerequisite c6b73b4. No live checkout, notifications or publication."
+    }
+  ],
+  "eventId": "081ce3f1-8dce-4807-98da-4604a676b887",
+  "sequence": 2,
+  "at": "2026-12-01T19:37:23.097Z"
+}

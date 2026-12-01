@@ -1071,12 +1071,8 @@ export function createHandler({
           'document_not_found',
           404,
         );
-        const file = await documentFiles.ensure(
-          store.id,
-          environment,
-          record,
-          'buyer_document_export',
-        );
+        const market = store.markets.find((m) => m.country === order.snapshot.country);
+        const file = await documentFiles.ensureBuyer(store.id, environment, record, market);
         return pdfResponse(await files.get(store.id, environment, file.id));
       }
       const match = path.match(

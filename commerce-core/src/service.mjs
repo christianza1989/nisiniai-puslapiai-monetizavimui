@@ -1,5 +1,5 @@
 import { configuredDispatch } from './delivery-lockers.mjs';
-import { configureProduct } from './product-config.mjs';
+import { configureProduct, productContent } from './product-config.mjs';
 import {
   CommerceError,
   requireValue,
@@ -71,6 +71,17 @@ export class CommerceService {
       Array.isArray(products) && products.length > 0 && products.length <= 1000,
       'invalid_catalog',
     );
+    const countries = config.markets.map((market) => market.country);
+    products = products.map((product) => {
+      const localized =
+        Array.isArray(product?.optionGroups) &&
+        product.optionGroups.some(
+          (group) =>
+            group?.labels !== undefined ||
+            (Array.isArray(group?.values) && group.values.some((v) => v?.labels !== undefined)),
+        );
+      return localized ? { ...product, ...productContent(product, countries) } : product;
+    });
     const ids = new Set();
     for (const p of products) {
       requireValue(

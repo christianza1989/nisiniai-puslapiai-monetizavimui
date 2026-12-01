@@ -253,7 +253,7 @@ export class CustomerNotifications {
     this.reminderCheck = reminderCheck;
     this.reviewCheck = reviewCheck;
   }
-  async compose(row, policy) {
+  async compose(row, policy, config) {
     const payload = JSON.parse(row.payload_json);
     // Older unrendered review events recorded Lithuanian for every country.
     // An existing command keeps its original body and links.
@@ -265,7 +265,42 @@ export class CustomerNotifications {
       );
       if (order?.country === 'PL') payload.language = 'pl';
     }
-    return notificationMessage(payload, policy);
+    const instructions =
+      row.kind === 'PaymentConfirmed' &&
+      config?.markets.find((market) => market.country === 'PL')?.purchaseInstructions;
+    if (!instructions) return notificationMessage(payload, policy);
+
+    // The order and its stored SKUs determine both locale and URL. No link comes from user input.
+    const purchased = await this.s.rows(
+      `SELECT DISTINCT json_extract(line.value,'$.sku') AS sku
+       FROM orders AS o, json_each(o.snapshot_json,'$.lines') AS line
+       WHERE o.store_id=? AND o.id=? AND json_extract(o.snapshot_json,'$.country')='PL'`,
+      row.store_id,
+      row.order_id,
+    );
+    if (!purchased.length) return notificationMessage(payload, policy);
+    const message = notificationMessage({ ...payload, language: 'pl' }, policy);
+    const sku = purchased[0].sku;
+    const path =
+      purchased.length === 1 && Object.hasOwn(instructions.bySku, sku)
+        ? instructions.bySku[sku]
+        : instructions.overviewPath;
+    const url = instructions.origin + path,
+      label = 'Instrukcja użytkowania';
+    const paragraphs = message.text
+      .split('\n\n')
+      .map((line) => '<p>' + escapeHtml(line) + '</p>')
+      .join('');
+    message.html =
+      '<!doctype html><html lang="pl"><head><meta charset="utf-8"></head><body>' +
+      paragraphs +
+      '<p><a href="' +
+      escapeHtml(url) +
+      '">' +
+      label +
+      '</a></p></body></html>';
+    message.text += '\n\n' + label + ': ' + url;
+    return message;
   }
   async preview(store, env, eventId) {
     const config = await this.s.store(store, env);
@@ -284,9 +319,13 @@ export class CustomerNotifications {
       state: row.state,
       message: saved
         ? JSON.parse(saved.message_json)
-        : await this.compose(row, {
-            from: config.notificationPolicy?.from || 'info@pinet.lt',
-          }),
+        : await this.compose(
+            row,
+            {
+              from: config.notificationPolicy?.from || 'info@pinet.lt',
+            },
+            config,
+          ),
     };
   }
   async execute(store, env, eventId, actor) {
@@ -355,7 +394,7 @@ export class CustomerNotifications {
       eventId,
     );
     if (!command) {
-      const message = await this.compose(row, policy);
+      const message = await this.compose(row, policy, config);
       await this.s
         .stmt(
           'INSERT OR IGNORE INTO notification_commands VALUES(?,?,?,?,?,?)',

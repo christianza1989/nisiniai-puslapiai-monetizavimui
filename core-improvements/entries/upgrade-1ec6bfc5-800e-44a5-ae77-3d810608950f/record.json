@@ -1,0 +1,21 @@
+{
+  "siteId": "commerce-core",
+  "category": "code",
+  "summary": "Validate order market for buyer review actions on stores with dedicated regional review forms.",
+  "evidence": [
+    "With the Polish form configured in #387, requestLink previously selected only store, order number and email. Verified-grant lookups selected only the store and token. All form mutations used that shared proof. The reviewed implementation now checks the saved purchase market on both paths."
+  ],
+  "paths": [
+    "commerce-core/src/http.mjs",
+    "commerce-core/src/reviews.mjs",
+    "commerce-core/src/review-market.mjs",
+    "commerce-core/docs/REVIEWS.md",
+    "commerce-core/test/review-market.test.mjs"
+  ],
+  "issue": "https://github.com/christianza1989/nisiniai-puslapiai-monetizavimui/issues/388",
+  "rollback": "Revert the scoped commit and disable any dedicated market review form before exposing the previous single-form deployment.",
+  "id": "upgrade-1ec6bfc5-800e-44a5-ae77-3d810608950f",
+  "branch": "ai/commerce-review-market-20261201",
+  "baseSha": "c6b73b477c33f5a4d94c4e6c1af2f19571d4743c",
+  "createdAt": "2026-12-01T19:37:05.143Z"
+}

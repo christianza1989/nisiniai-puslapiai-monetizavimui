@@ -1,4 +1,5 @@
 import { requireValue, identifier, digest, canonical } from './validation.mjs';
+import { reviewOrderInScope } from './review-market.mjs';
 import { hashBytes } from './private-storage.mjs';
 import { webpDimensions } from './catalog-media.mjs';
 
@@ -190,7 +191,7 @@ export class ProductReviews {
       .run();
     return { id, token, order: o };
   }
-  async proof(store, env, token) {
+  async proof(store, env, token, scope) {
     await this.s.store(store, env);
     requireValue(
       typeof token === 'string' && /^rv1_[a-f0-9]{64}$/.test(token),
@@ -205,11 +206,12 @@ export class ProductReviews {
     );
     requireValue(row, 'review_link_invalid', 403);
     const o = await this.s.getOrder(store, env, row.order_id);
+    requireValue(reviewOrderInScope(o.snapshot, scope), 'review_link_invalid', 403);
     requireValue(purchased(o), 'review_order_ineligible', 403);
     return { ...row, order: o };
   }
-  async access(store, env, token) {
-    const p = await this.proof(store, env, token);
+  async access(store, env, token, scope) {
+    const p = await this.proof(store, env, token, scope);
     const done = await this.s.rows(
       'SELECT sku,state FROM product_reviews WHERE store_id=? AND order_id=?',
       store,
@@ -270,7 +272,7 @@ export class ProductReviews {
       )
       .run();
   }
-  async requestLink(store, env, input) {
+  async requestLink(store, env, input, scope) {
     await this.s.store(store, env);
     requireValue(text(input.orderNumber, 1, 40) && email(input.email), 'invalid_review_request');
     // Never return whether an order/email pair exists. Only send to the stored address.
@@ -281,7 +283,7 @@ export class ProductReviews {
       input.orderNumber.trim().toUpperCase(),
       input.email.trim().toLowerCase(),
     );
-    if (o && purchased(o)) {
+    if (o && purchased(o) && reviewOrderInScope(JSON.parse(o.snapshot_json), scope)) {
       const recent = await this.s.one(
         'SELECT COUNT(*) n FROM review_grants WHERE store_id=? AND order_id=? AND created_at>?',
         store,
@@ -295,8 +297,8 @@ export class ProductReviews {
     }
     return { accepted: true };
   }
-  async upload(store, env, token, bytes) {
-    const p = await this.proof(store, env, token);
+  async upload(store, env, token, bytes, scope) {
+    const p = await this.proof(store, env, token, scope);
     requireValue(this.storage, 'private_storage_missing', 503);
     bytes = stripReviewColourProfile(bytes);
     const dimensions = reviewPhotoDimensions(bytes),
@@ -332,8 +334,8 @@ export class ProductReviews {
     }
     return { id, ...dimensions };
   }
-  async submit(store, env, input) {
-    const p = await this.proof(store, env, input.token);
+  async submit(store, env, input, scope) {
+    const p = await this.proof(store, env, input.token, scope);
     requireValue(
       identifier(input.sku) && p.order.snapshot.lines.some((l) => rootSku(l) === input.sku),
       'review_product_not_purchased',
@@ -515,8 +517,8 @@ export class ProductReviews {
     requireValue(results[1].meta.changes === 1, 'review_version_conflict', 409);
     return { saved: true };
   }
-  async stop(store, env, token) {
-    const p = await this.proof(store, env, token);
+  async stop(store, env, token, scope) {
+    const p = await this.proof(store, env, token, scope);
     await this.s
       .stmt('INSERT OR IGNORE INTO review_optouts VALUES(?,?,?)', store, p.order_id, this.s.now())
       .run();

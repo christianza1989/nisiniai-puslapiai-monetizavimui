@@ -1,0 +1,14 @@
+{
+  "status": "local-verified",
+  "note": "An opted-in market produced private translated PDF copies and paid instruction links without mutating issued originals or any previously composed message. The companion was inspected and required no change.",
+  "checks": [
+    {
+      "command": "node --test --test-concurrency=4 test/*.test.mjs",
+      "evidence": "297/297 including catalogue and Checkout title/amount, buyer versus operator documents, recipient 403/404 checks, paid SKU links and existing mail idempotence. The initial focused test run failed all three regressions before the fix.",
+      "result": "PASS"
+    }
+  ],
+  "eventId": "44ed7414-826b-4e06-b729-5c9c3a627591",
+  "sequence": 2,
+  "at": "2026-12-01T19:43:08.727Z"
+}

@@ -261,6 +261,39 @@ export function validateStore(store) {
     new Set(store.markets.map((m) => m.country)).size === store.markets.length,
     'duplicate_market',
   );
+  const localPath = (path) =>
+    typeof path === 'string' &&
+    path.length <= 256 &&
+    /^\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9]+)?\/?$/.test(path);
+  for (const market of store.markets) {
+    requireValue(
+      market.buyerDocumentLocale === undefined ||
+        (market.country === 'PL' && market.buyerDocumentLocale === 'pl'),
+      'invalid_buyer_document_locale',
+    );
+    const instructions = market.purchaseInstructions;
+    if (instructions === undefined) continue;
+    requireValue(
+      market.country === 'PL' &&
+        instructions &&
+        Array.isArray(store.hosts) &&
+        store.hosts.some(
+          (host) => !host.includes(':') && instructions.origin === 'https://' + host,
+        ) &&
+        localPath(instructions.overviewPath) &&
+        instructions.bySku &&
+        typeof instructions.bySku === 'object' &&
+        !Array.isArray(instructions.bySku) &&
+        Object.keys(instructions.bySku).length <= 100 &&
+        Object.entries(instructions.bySku).every(
+          ([sku, path]) =>
+            identifier(sku) &&
+            !['__proto__', 'prototype', 'constructor'].includes(sku) &&
+            localPath(path),
+        ),
+      'invalid_purchase_instructions',
+    );
+  }
   requireValue(
     store.markets.every(
       (market) =>

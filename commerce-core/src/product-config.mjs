@@ -7,6 +7,21 @@ const text = (v, max, multiline = false) =>
   v.length <= max &&
   !(multiline ? /[\x00-\x08\x0b-\x1f\x7f]/ : /[\x00-\x1f\x7f]/).test(v);
 export { normalizeChoices, cartLineKey } from './validation.mjs';
+function marketLabels(values, countries) {
+  if (values === undefined) return {};
+  requireValue(
+    record(values) &&
+      Object.entries(values).every(
+        ([country, label]) => countries.includes(country) && text(label, 100) && label.trim(),
+      ),
+    'invalid_product_options',
+  );
+  return {
+    labels: Object.fromEntries(
+      Object.entries(values).map(([country, label]) => [country, label.trim()]),
+    ),
+  };
+}
 export function productContent(input, countries) {
   const out = {};
   if (input.content !== undefined) {
@@ -111,6 +126,7 @@ export function productContent(input, countries) {
         return {
           id: v.id,
           label: v.label.trim(),
+          ...marketLabels(v.labels, countries),
           enabled: v.enabled,
           prices: { ...v.prices },
           ...(v.imageId ? { imageId: v.imageId } : {}),
@@ -124,7 +140,13 @@ export function productContent(input, countries) {
           values.some((v) => v.id === g.defaultValue && v.enabled),
         'invalid_product_options',
       );
-      return { id: g.id, label: g.label.trim(), defaultValue: g.defaultValue, values };
+      return {
+        id: g.id,
+        label: g.label.trim(),
+        ...marketLabels(g.labels, countries),
+        defaultValue: g.defaultValue,
+        values,
+      };
     });
     requireValue(
       new Set(out.optionGroups.map((g) => g.id)).size === out.optionGroups.length &&
@@ -158,7 +180,7 @@ export function configureProduct(p, country, choices) {
     const v = g.values.find((v) => v.id === (selected[g.id] ?? g.defaultValue));
     requireValue(v?.enabled && integer(v.prices[country], 0), 'product_option_unavailable', 409);
     extra += v.prices[country];
-    labels.push(g.label + ': ' + v.label);
+    labels.push((g.labels?.[country] || g.label) + ': ' + (v.labels?.[country] || v.label));
     if (v.package) {
       requireValue(
         v.package.weightGrams >= p.package.weightGrams + (v.extraWeightGrams ?? 0) &&

@@ -1,0 +1,24 @@
+{
+  "siteId": "commerce-core",
+  "category": "code",
+  "summary": "A configured Polish buyer received default product options and seller-language invoice labels, and payment messages could not reference the purchased item instructions.",
+  "evidence": [
+    "At the #387 base c6b73b47 all three initial market-purchase-materials regression cases failed: locale labels discarded, cross-origin instruction fixture accepted, and paid message omitted the purchase link."
+  ],
+  "rollback": "Revert this change or leave per-market buyer materials and localized option labels unset. Issued accounting records and existing delivery commands are immutable.",
+  "issue": "https://github.com/christianza1989/nisiniai-puslapiai-monetizavimui/issues/390",
+  "paths": [
+    "commerce-core/src/product-config.mjs",
+    "commerce-core/src/service.mjs",
+    "commerce-core/src/validation.mjs",
+    "commerce-core/src/notifications.mjs",
+    "commerce-core/src/document-pdf.mjs",
+    "commerce-core/src/http.mjs",
+    "commerce-core/test/market-purchase-materials.test.mjs",
+    "commerce-core/docs/MARKET_POLICY_UPDATE.md"
+  ],
+  "id": "upgrade-b0fb242f-9ebc-45e2-8ee6-147da31a1103",
+  "branch": "ai/commerce-purchase-locale-20261201",
+  "baseSha": "c6b73b477c33f5a4d94c4e6c1af2f19571d4743c",
+  "createdAt": "2026-12-01T19:42:27.864Z"
+}

@@ -384,8 +384,8 @@
     "scope": "Only private STATE and existing research PR handoff. No disk cleanup, runtime, companion, rights, DNS, inbox, campaigns or paid operations."
   },
   "lastRoutineCheck": {
-    "checkedAt": "2026-11-28T16:25:01.552Z",
-    "purpose": "Same-day continuity and approval check; avoid repeating the completed 14:22 bounded source collection.",
+    "checkedAt": "2026-12-01T14:57:43.786Z",
+    "purpose": "Continuity / approval / deduplication check after the completed same-day Excel source screening; do not repeat it or create a generic replacement proposal.",
     "ownerEvidence": {
       "rootLatestTurnId": "01a130c0-8903-7a62-bc1e-c08e9b772e71",
       "rootReturnedItems": 4,
@@ -394,20 +394,20 @@
       "coreReturnedItems": 100,
       "coreHumanMessages": 0,
       "coreOlderItemsRemain": true,
-      "latestTurnIdsUnchangedFromEarlierCheck": true,
-      "limitation": "Read only returned latest items; hidden older items and the whole history were not reread. No new scoped approval observed in inspected items."
+      "latestTurnIdsUnchanged": true,
+      "limitation": "Inspected returned recent items only; hidden older items / whole history not reread. No new scoped registry mandate observed; protected approvals unchanged."
     },
-    "outcome": "No genuinely approved unfinished registry work or useful distinct candidate identified after same-day deduplication. Preserve latest research, six proposed decisions and all approval fields. No new proposal or changed actionable blocker.",
+    "outcome": "No genuinely approved unfinished own implementation, useful distinct new proposal or changed actionable blocker identified. Keep latest research and six pending proposals unchanged. Do not spend another cycle on the same categories or public-price caveats.",
     "newSourceSearches": 0,
     "newSubscriptions": 0,
     "paidApiCalls": 0,
     "externalMessages": 0,
-    "continuation": "Resume explicit approved scope first; next source research needs a distinct concrete question or changed evidence. Do not poll the same stale category again.",
+    "continuation": "Resume actual approved scope first; next research must have a distinct concrete question tied to an unmet business fact, new primary evidence or changed conditions.",
     "validation": {
       "coreMainSha": "25292e20219b735df7f04c5807dd4c100f98addc",
-      "freshnessContinueAt": "2026-11-28T16:24:15.122Z",
-      "latestResearchAndReceiptsUnchanged": true,
-      "freshnessHandoffAt": "2026-11-28T16:25:06.257Z"
+      "freshnessContinueAt": "2026-12-01T14:55:54.591Z",
+      "latestResearchAndAllPriorFieldsUnchangedExceptRoutine": true,
+      "freshnessHandoffAt": "2026-12-01T14:57:45.227Z"
     }
   }
 }

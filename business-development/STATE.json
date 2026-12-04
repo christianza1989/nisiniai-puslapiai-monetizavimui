@@ -378,8 +378,8 @@
     "scope": "Only private STATE and existing research PR handoff. No disk cleanup, runtime, companion, rights, DNS, inbox, campaigns or paid operations."
   },
   "lastRoutineCheck": {
-    "checkedAt": "2026-12-01T14:57:43.786Z",
-    "purpose": "Continuity / approval / deduplication check after the completed same-day Excel source screening; do not repeat it or create a generic replacement proposal.",
+    "checkedAt": "2026-12-04T15:05:06.792Z",
+    "purpose": "Continuity / owner decision / deduplication check after the completed same-day stair screening; preserve actual research time and avoid repeating current evidence.",
     "ownerEvidence": {
       "rootLatestTurnId": "01a130c0-8903-7a62-bc1e-c08e9b772e71",
       "rootReturnedItems": 4,
@@ -391,17 +391,17 @@
       "latestTurnIdsUnchanged": true,
       "limitation": "Inspected returned recent items only; hidden older items / whole history not reread. No new scoped registry mandate observed; protected approvals unchanged."
     },
-    "outcome": "No genuinely approved unfinished own implementation, useful distinct new proposal or changed actionable blocker identified. Keep latest research and six pending proposals unchanged. Do not spend another cycle on the same categories or public-price caveats.",
+    "outcome": "No genuinely approved unfinished own implementation, useful distinct new proposal or changed actionable blocker identified. Keep latest research and six pending proposals unchanged; same-day source collection and old proposals are not repeated.",
     "newSourceSearches": 0,
     "newSubscriptions": 0,
     "paidApiCalls": 0,
     "externalMessages": 0,
-    "continuation": "Resume actual approved scope first; next research must have a distinct concrete question tied to an unmet business fact, new primary evidence or changed conditions.",
+    "continuation": "Resume actual approved scope first. Further research needs a distinct unmet business fact and new primary evidence; accepted fulfilment economics remain unknown.",
     "validation": {
       "coreMainSha": "25292e20219b735df7f04c5807dd4c100f98addc",
-      "freshnessContinueAt": "2026-12-01T14:55:54.591Z",
+      "freshnessContinueAt": "2026-12-04T15:03:58.065Z",
       "latestResearchAndAllPriorFieldsUnchangedExceptRoutine": true,
-      "freshnessHandoffAt": "2026-12-01T14:57:45.227Z"
+      "freshnessHandoffAt": "2026-12-04T15:05:09.913Z"
     }
   }
 }
